@@ -3,6 +3,17 @@
 // A word counts as "new" on the first page that uses it, so later pages naturally
 // carry more Chinese. Put spaces around a word inside English text, and no spaces
 // between words in a fully Chinese sentence.
+//
+// Put an English meaning in {braces} right after a fully Chinese sentence:
+//   “[我][很][冷]！”{I'm cold!}
+// It shows as a tappable "EN" button, and lets the ink game ask you to type that sentence.
+//
+// `practice` sets the ink game at the end of the page:
+//   "words" (default) – type 3 single new words
+//   "phrases"         – 1 word, and 2 blots that hide 2–5 words in a row (e.g. 我很冷)
+//   "sentence"        – 1 word, 1 phrase, and the whole sentence of the day
+//   "sentences"       – 1 phrase, 1 whole sentence from the story, and the sentence of the day
+//   "story"           – 3 whole sentences from the story, and the sentence of the day
 window.ENTRIES = [
   // ---------- Week 1 ----------
   {
@@ -105,6 +116,7 @@ window.ENTRIES = [
   {
     id: 8,
     week: 2,
+    practice: "phrases",
     day: "星期一",
     dayEn: "Monday",
     title: "A voice in the phone",
@@ -119,6 +131,7 @@ window.ENTRIES = [
   {
     id: 9,
     week: 2,
+    practice: "phrases",
     day: "星期二",
     dayEn: "Tuesday",
     title: "I can write too",
@@ -133,6 +146,7 @@ window.ENTRIES = [
   {
     id: 10,
     week: 2,
+    practice: "phrases",
     day: "星期三",
     dayEn: "Wednesday",
     title: "Where is Big Rice?",
@@ -147,6 +161,7 @@ window.ENTRIES = [
   {
     id: 11,
     week: 2,
+    practice: "sentence",
     day: "星期四",
     dayEn: "Thursday",
     title: "The best word",
@@ -161,6 +176,7 @@ window.ENTRIES = [
   {
     id: 12,
     week: 2,
+    practice: "sentence",
     day: "星期五",
     dayEn: "Friday",
     title: "Very clean, very nervous",
@@ -175,6 +191,7 @@ window.ENTRIES = [
   {
     id: 13,
     week: 2,
+    practice: "sentence",
     day: "星期六",
     dayEn: "Saturday",
     title: "Mum and Dad",
@@ -189,6 +206,7 @@ window.ENTRIES = [
   {
     id: 14,
     week: 2,
+    practice: "sentence",
     day: "星期天",
     dayEn: "Sunday",
     title: "Nice to meet you",
@@ -199,5 +217,219 @@ window.ENTRIES = [
       "Then everyone sat in the sun. [我] [睡觉] on [爸爸]. [大米] [睡觉] on [妈妈]. A [好] week.",
     ],
     sentence: { zh: "[认识][你][很][高兴]！", en: "Nice to meet you!" },
+  },
+
+  // ---------- Week 3 ----------
+  {
+    id: 15,
+    week: 3,
+    practice: "sentence",
+    day: "星期一",
+    dayEn: "Monday",
+    title: "Goodbye",
+    paragraphs: [
+      "[今天][妈妈][和][爸爸][回][家][了]。{Today Mum and Dad went home.} At the door, [妈妈] hugged [小月] for a long time.",
+      "[爸爸][说]：“[再见]，[小月]！[再见]，[麻薯]！”{Goodbye, Xiao Yue! Goodbye, Mashu!} Then the door closed.",
+      "[小月][很][不][高兴]。{Xiao Yue was very unhappy.} [她][坐][在][椅子][上]。{She sat on the chair.} [她][说]：“[我][想][妈妈]。”{I miss Mum.}",
+      "[我] jumped on her lap and purred: “[没关系]，[我][在]。”{It's okay, I'm here.} [她][说]：“[他们][什么][时候][来]？”{When will they come?} [我] don't know. Planes are [太] big for cats.",
+    ],
+    sentence: { zh: "[没关系]，[我][在]。", en: "It's okay, I'm here." },
+  },
+  {
+    id: 16,
+    week: 3,
+    practice: "sentence",
+    day: "星期二",
+    dayEn: "Tuesday",
+    title: "The warm machine",
+    paragraphs: [
+      "[今天][小月][买][了][电脑]。{Today Xiao Yue bought a computer.} It is flat and grey, and it hums.",
+      "[小月][开][电脑]。{Xiao Yue turned on the computer.} Very soon it was warm. Very interesting.",
+      "[小月][去][喝][茶][的][时候]，[我][坐][在][电脑][上]。{While Xiao Yue went to drink tea, I sat on the computer.} [太][好][了]！{Great!}",
+      "[小月] came back. On the screen: “jjjjjjjjjjjj”. [她][说]：“[麻薯]！[你][在][做][什么]？”{Mashu! What are you doing?} Then she laughed: “[猫][都][喜欢][电脑]。”{All cats like computers.}",
+    ],
+    sentence: { zh: "[我][坐][在][电脑][上]。", en: "I'm sitting on the computer." },
+  },
+  {
+    id: 17,
+    week: 3,
+    practice: "sentence",
+    day: "星期三",
+    dayEn: "Wednesday",
+    title: "Anna",
+    paragraphs: [
+      "[今天][小月][的][同学][来][我们][家][了]。{Today Xiao Yue's classmate came to our home.} Her [名字] is [安娜].",
+      "[安娜][不][是][中国][人]。{Anna isn't Chinese.} [她][学习][汉语]。{She studies Chinese.} Just like you! Yes, you. [我] know you are reading my diary.",
+      "[安娜][会][说][一点][汉语]。{Anna can speak a little Chinese.} She looked at me and said: “[你][好]！[你][叫][什么][名字]？”{Hello! What's your name?} [我] said: “Meow.” [安娜][不][会][说] cat.",
+      "[小月][说]：“[她][叫][麻薯]。[她][三][岁]。”{She's called Mashu. She's three.} [安娜][说]：“[麻薯][很][漂亮]！”{Mashu is very pretty!} [我][喜欢][安娜]。{I like Anna.}",
+    ],
+    sentence: { zh: "[你][叫][什么][名字]？", en: "What's your name?" },
+  },
+  {
+    id: 18,
+    week: 3,
+    practice: "sentences",
+    day: "星期四",
+    dayEn: "Thursday",
+    title: "Counting treats",
+    paragraphs: [
+      "[今天][安娜][来][了]。{Today Anna came.} [她][和][小月][学习][汉语]。{She and Xiao Yue studied Chinese.}",
+      "[小月] taught her the numbers: “[一]、[二]、[三]、[四]、[五]、[六]、[七]、[八]、[九]、[十]。”{One, two, three, four, five, six, seven, eight, nine, ten.} [安娜] said them slowly. [我] fell asleep at [七].",
+      "Then [小月] gave me treats. [我] counted: [一], [二], [三]. Only [三]? [太][少][了]！{Too few!}",
+      "[安娜][说]：“[麻薯][吃][多少]？”{How much does Mashu eat?} [小月][说]：“[很][多]！”{A lot!} Rude. True, but rude.",
+    ],
+    sentence: { zh: "[太][少][了]！", en: "Too few!" },
+  },
+  {
+    id: 19,
+    week: 3,
+    practice: "sentences",
+    day: "星期五",
+    dayEn: "Friday",
+    title: "How much?",
+    paragraphs: [
+      "[今天][我们][去][商店][了]。{Today we went to the shop.} [我][在][小月][的] bag [里]. Only my head was outside.",
+      "[小月][想][买][水果]。{Xiao Yue wanted to buy fruit.} [她][说]：“[苹果][多少][钱]？”{How much are the apples?}",
+      "The shop [先生][说]：“[十][块]。”{Ten kuai.} [小月][说]：“[谢谢]！”{Thank you!} [先生][说]：“[不客气]！”{You're welcome!}",
+      "Then the [先生] saw me. [他][说]：“[请][吃]！”{Please, eat!} and gave me a tiny piece of [鱼]. [我][很][喜欢][他]。{I like him a lot.}",
+    ],
+    sentence: { zh: "[苹果][多少][钱]？", en: "How much are the apples?" },
+  },
+  {
+    id: 20,
+    week: 3,
+    practice: "sentences",
+    day: "星期六",
+    dayEn: "Saturday",
+    title: "Movie night",
+    paragraphs: [
+      "[今天][小月][和][安娜][看][电影]。{Today Xiao Yue and Anna watched a film.} The [电影] was on the [电视]. It was about a [狗].",
+      "[我][不][喜欢][这][个][电影]。{I don't like this film.} Why not a [电影] about a [猫]? Cats are much better.",
+      "[安娜][说]：“[你][喜欢][狗][吗]？”{Do you like dogs?} [小月][说]：“[喜欢]。[你][呢]？”{Yes. And you?}",
+      "[安娜][说]：“[我][喜欢][猫]。”{I like cats.} Good answer, [安娜]. Then [小月][说]：“[电影][怎么样]？”{How was the film?} [我] said: “Meow.” That means “[不][好]”. Nobody listened.",
+    ],
+    sentence: { zh: "[我][喜欢][猫]。[你][呢]？", en: "I like cats. And you?" },
+  },
+  {
+    id: 21,
+    week: 3,
+    practice: "sentences",
+    day: "星期天",
+    dayEn: "Sunday",
+    title: "Little hands",
+    paragraphs: [
+      "[今天][老师][和][大米][来][我们][家]。{Today the teacher and Dami came to our home.} [老师][有][一][个][儿子][和][一][个][女儿]。{The teacher has a son and a daughter.} They came too.",
+      "[儿子][六][岁]，[女儿][四][岁]。{The son is six and the daughter is four.} They both wanted to hold me. All the time.",
+      "[女儿][说]：“[我][爱][麻薯]！”{I love Mashu!} She hugged me very, very hard. [我] allowed it. Once.",
+      "[儿子][说]：“[麻薯][住][在][哪儿]？”{Where does Mashu live?} [小月][说]：“[她][住][在][我][家]。”{She lives at my home.} [大米] watched from under the [桌子]. He looked very [高兴] that it wasn't him.",
+    ],
+    sentence: { zh: "[老师][有][儿子][和][女儿]。", en: "The teacher has a son and a daughter." },
+  },
+
+  // ---------- Week 4 ----------
+  {
+    id: 22,
+    week: 4,
+    practice: "sentences",
+    day: "星期一",
+    dayEn: "Monday",
+    title: "Xiao Yue's job",
+    paragraphs: [
+      "[小月][有][工作][了]！{Xiao Yue has a job now!} [她][在][饭店][工作]。{She works at a restaurant.}",
+      "[星期][一]、[星期][三]、[星期][五]，[她][下午][去][工作]。{On Mondays, Wednesdays and Fridays she goes to work in the afternoon.} [我][在][家][睡觉]。{I sleep at home.} That is also a kind of [工作].",
+      "[九][点][小月][回][家][了]。{At nine o'clock Xiao Yue came home.} Her [衣服] smelled like [鱼].",
+      "[我][爱][她][的][工作]。{I love her job.} [我][想][在][饭店][工作]。{I want to work at the restaurant.} [小月] laughed and said: “[不]。”",
+    ],
+    sentence: { zh: "[我][爱][她][的][工作]。", en: "I love her job." },
+  },
+  {
+    id: 23,
+    week: 4,
+    practice: "sentences",
+    day: "星期二",
+    dayEn: "Tuesday",
+    title: "The open window",
+    paragraphs: [
+      "[今天][上午], the window was open. [小月][去][学校][了]。{Xiao Yue had gone to school.}",
+      "[我][看见] a bird on the roof. [那][是][什么]？{What is that?} [我][很][想][认识][他]。{I really wanted to meet him.}",
+      "[我][下][去][了]。{I went down.} Down, down, down, all the way to the street. [北京][太][大][了]！{Beijing is so big!}",
+      "The bird flew away. [我][在][哪儿]？{Where am I?} [这][是][哪儿]？{Where is this?} [我][不][认识][这][个][商店]。{I don't know this shop.}",
+    ],
+    sentence: { zh: "[我][在][哪儿]？", en: "Where am I?" },
+  },
+  {
+    id: 24,
+    week: 4,
+    practice: "sentences",
+    day: "星期三",
+    dayEn: "Wednesday",
+    title: "Lost",
+    paragraphs: [
+      "[我][在][商店][前面]。{I'm in front of a shop.} [天气][很][冷]。{The weather is very cold.} [我][很][想][家]。{I miss home very much.}",
+      "A [小姐] came out of the [商店]. [她][说]：“[你][是][谁][的][猫]？”{Whose cat are you?}",
+      "[我] wanted to say: “[我][是][小月][的][猫]！”{I'm Xiao Yue's cat!} But [她][不][会][说] cat.",
+      "[我][怎么][回][家]？{How do I get home?} [我][能][回][家][吗]？{Can I go home?} The [小姐] looked at me for a long time.",
+    ],
+    sentence: { zh: "[我][怎么][回][家]？", en: "How do I get home?" },
+  },
+  {
+    id: 25,
+    week: 4,
+    practice: "story",
+    day: "星期四",
+    dayEn: "Thursday",
+    title: "The phone number",
+    paragraphs: [
+      "The [小姐] saw the little tag on my neck. [小月]'s phone number is on it. [小姐][打电话]。{The lady made a phone call.}",
+      "“[喂]？[你][的][猫][在][我][的][商店]。”{Hello? Your cat is in my shop.} Ten [分钟] later, a [出租车] stopped. [小月][来][了]！{Xiao Yue came!}",
+      "[小月][说]：“[麻薯]！[对不起]！[对不起]！”{Mashu! Sorry! Sorry!} [我] said: “Meow.” In cat, that means “[没关系]”.",
+      "[小月][说]：“[谢谢][你]！[谢谢][你]！”{Thank you! Thank you!} [小姐][说]：“[不客气]。[麻薯][很][漂亮]！”{You're welcome. Mashu is very pretty!} She is right.",
+    ],
+    sentence: { zh: "[对不起]！[没关系]。", en: "Sorry! — It's okay." },
+  },
+  {
+    id: 26,
+    week: 4,
+    practice: "story",
+    day: "星期五",
+    dayEn: "Friday",
+    title: "Home",
+    paragraphs: [
+      "[昨天][我][不][在][家]。[今天][我][在][家]。{Yesterday I wasn't home. Today I'm home.} [家][太][好][了]！{Home is the best!}",
+      "[小月][买][了][一][本][书]。{Xiao Yue bought a book.} [这][本][书][是][写][猫][的]。{This book is about cats.}",
+      "[她][读][书]，[我][听]。{She reads, I listen.} [书][里][的][猫][都][很][好]。{The cats in the book are all very good.} They never jump out of windows.",
+      "[我][是][好][猫][吗]？{Am I a good cat?} [小月][说]：“[你][是]！”{You are!} Then [我][睡觉][了], right on top of the [书].",
+    ],
+    sentence: { zh: "[她][读][书]，[我][听]。", en: "She reads, I listen." },
+  },
+  {
+    id: 27,
+    week: 4,
+    practice: "story",
+    day: "星期六",
+    dayEn: "Saturday",
+    title: "A special date",
+    paragraphs: [
+      "[今天][是][十][二][月][三][十][一][号]。{Today is December 31st.} [一][年][有][十][二][个][月]。{A year has twelve months.} [我] learned that from the [书].",
+      "[小月][说]：“[明天][是][麻薯][的][生日]！”{Tomorrow is Mashu's birthday!} [明天][我][四][岁][了]！{Tomorrow I'll be four!}",
+      "[小月][和][老师][在][做][菜]。{Xiao Yue and the teacher are cooking.} [大米][在][桌子][下]。{Dami is under the table.} He is waiting for food to fall. Smart [狗].",
+      "[明天][有][鱼][吗]？{Will there be fish tomorrow?} [我] hope so. [我][很][想][吃][鱼]。{I really want to eat fish.}",
+    ],
+    sentence: { zh: "[明天][是][一][月][一][号]。", en: "Tomorrow is January 1st." },
+  },
+  {
+    id: 28,
+    week: 4,
+    practice: "story",
+    day: "星期天",
+    dayEn: "Sunday",
+    title: "Four years old",
+    paragraphs: [
+      "[今天][是][一][月][一][号]。[我][四][岁][了]！{Today is January 1st. I'm four now!}",
+      "[大米]、[老师]、[儿子]、[女儿][和][安娜][都][来][了]。{Dami, the teacher, the son, the daughter and Anna all came.} [妈妈][和][爸爸][打电话][了]。{Mum and Dad phoned.} They said: “[麻薯]，[我们][爱][你]！”{Mashu, we love you!}",
+      "[小月][说]：“[这][是][鱼]，[那][是][鱼]。[你][喜欢][哪][个]？”{This is fish, that is fish. Which one do you like?} [我] said with my eyes: “[都][喜欢]！”{I like both!}",
+      "In the evening, [我][坐][在][小月][的][书][上] and wrote this. [我][认识][了][很][多][朋友]。[我][很][高兴]。{I've met so many friends. I'm very happy.} [再见], diary. [明天][见]！{See you tomorrow!}",
+    ],
+    sentence: { zh: "[我][四][岁][了]！[我][很][高兴]。", en: "I'm four now! I'm very happy." },
   },
 ];

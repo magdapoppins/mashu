@@ -174,6 +174,25 @@ rt {
 body[data-pinyin="off"] rt,
 body[data-pinyin="auto"] .word.collected rt { visibility: hidden; }
 
+/* ---------- English meaning toggle ---------- */
+
+.tr-btn {
+  margin: 0 0.25em;
+  padding: 0 0.5em;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 0.6em;
+  font-weight: 700;
+  line-height: 1.7;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.tr-btn:hover { border-color: var(--accent); color: var(--accent); }
+.tr-btn[aria-expanded="true"] { border-color: var(--mint); background: var(--mint-soft); color: var(--mint); }
+.tr-text { margin-right: 0.25em; color: var(--muted); font-style: italic; font-size: 0.9em; }
+
 /* ---------- Sentence of the day ---------- */
 
 .sentence, .ink {
@@ -211,6 +230,14 @@ body.no-speech .speak-only { display: none; }
 .ink-line { margin: 0 0 8px; line-height: 2.5; }
 .ink-q.done .ink-line { opacity: 0.75; }
 .ink-context { opacity: 0.55; }
+.ink-kind {
+  margin: 0 0 2px;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
 .ink-translation { margin: -4px 0 8px; color: var(--muted); font-style: italic; font-size: 0.9rem; }
 
 .hint-btn {
@@ -270,6 +297,7 @@ body.no-speech .speak-only { display: none; }
   font-family: var(--font-zh);
   font-size: 1.2rem; /* 16px+ keeps iOS from zooming in on focus */
 }
+.answer-input.long { width: min(100%, 18em); }
 .answer-input:focus { outline: none; border-color: var(--accent); }
 .answer-input:disabled { border-color: var(--mint); background: var(--mint-soft); }
 .answer-input.wrong { animation: shake 0.35s; border-color: var(--accent); }

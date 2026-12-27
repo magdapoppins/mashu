@@ -94,22 +94,50 @@
     return btn;
   }
 
-  function smudge(w) {
-    const blot = el("span", "smudge", w);
-    blot.setAttribute("aria-label", "smudged word");
+  function smudge(source) {
+    const blot = el("span", "smudge", plain(source));
+    blot.setAttribute("aria-label", "smudged words");
     return blot;
   }
 
-  // Turns "[我] am a [猫]." into text plus tappable words; `hidden` becomes an ink blot.
+  // A small "EN" button that reveals the English meaning of a Chinese sentence.
+  function translationToggle(en) {
+    const wrap = el("span", "tr");
+    const btn = el("button", "tr-btn", "EN");
+    btn.type = "button";
+    btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("aria-label", "Show the English meaning");
+    const text = el("span", "tr-text", en);
+    text.hidden = true;
+    btn.addEventListener("click", () => {
+      text.hidden = !text.hidden;
+      btn.setAttribute("aria-expanded", String(!text.hidden));
+    });
+    wrap.append(btn, text);
+    return wrap;
+  }
+
+  // Turns "[我] am a [猫]." into text plus tappable words, and "{…}" into a translation
+  // button. Every occurrence of `hidden` (a raw snippet like "[猫]" or "[我][很][冷]")
+  // becomes an ink blot instead.
   function renderText(text, pageIndex, hidden) {
     const frag = document.createDocumentFragment();
-    let last = 0;
-    for (const m of text.matchAll(TOKEN)) {
-      frag.append(text.slice(last, m.index));
-      frag.append(m[1] === hidden ? smudge(m[1]) : wordButton(m[1], pageIndex));
-      last = m.index + m[0].length;
+    if (hidden) {
+      text.split(hidden).forEach((part, n) => {
+        if (n > 0) frag.append(smudge(hidden));
+        frag.append(renderText(part, pageIndex));
+      });
+      return frag;
     }
-    frag.append(text.slice(last));
+    text.split(/\{([^}]+)\}/).forEach((part, n) => {
+      if (n % 2 === 1) return frag.append(translationToggle(part));
+      let last = 0;
+      for (const m of part.matchAll(TOKEN)) {
+        frag.append(part.slice(last, m.index), wordButton(m[1], pageIndex));
+        last = m.index + m[0].length;
+      }
+      frag.append(part.slice(last));
+    });
     return frag;
   }
 
@@ -171,15 +199,38 @@
     return box;
   }
 
-  // ---------- Ink game: pick the word hidden under an ink blot ----------
+  // ---------- Ink game: type what's hidden under the ink blots ----------
+  // A page's `practice` (see entries.js) says how many of each kind of question to ask:
+  // single words, phrases (2–5 words), lines (whole story sentences with a {translation}),
+  // and the sentence of the day. Pages get harder as the diary goes on.
 
-  // The sentence containing `w`, plus up to two sentences before it (and one after)
-  // until there's enough story around the blot to guess it.
+  const PRACTICE = {
+    words: { words: 3, phrases: 0, lines: 0, daily: false },
+    phrases: { words: 1, phrases: 2, lines: 0, daily: false },
+    sentence: { words: 1, phrases: 1, lines: 0, daily: true },
+    sentences: { words: 0, phrases: 1, lines: 1, daily: true },
+    story: { words: 0, phrases: 0, lines: 3, daily: true },
+  };
   const CONTEXT_CHARS = 70;
+  const PUNCTUATION = /[\s，。！？、：“”…,.!?:;"']/g;
+  // A fully Chinese sentence followed by its English meaning: “[我][很][冷]！”{I'm cold!}
+  const LINE = /((?:\[[^\]]+\][，、。！？]?)+)”?\{([^}]+)\}/g;
 
-  function contextFor(entry, w) {
-    const sentences = entry.paragraphs.flatMap((p) => p.split(/(?<=[.!?。！？])\s+/));
-    const at = sentences.findIndex((s) => s.includes(`[${w}]`));
+  // Splits a paragraph after sentence-ending punctuation, but never inside a {translation},
+  // whose own spaces are swapped for a placeholder while splitting.
+  const KEEP = "\u0001";
+  function splitSentences(paragraph) {
+    return paragraph
+      .replace(/\{[^}]+\}/g, (t) => t.replace(/\s/g, KEEP))
+      .split(/(?<=[.!?。！？}])\s+/)
+      .map((s) => s.replaceAll(KEEP, " "));
+  }
+
+  // The sentence containing `source`, plus up to two sentences before it (and one after)
+  // until there's enough story around the blot to guess it.
+  function contextFor(entry, source) {
+    const sentences = entry.paragraphs.flatMap(splitSentences);
+    const at = sentences.findIndex((s) => s.includes(source));
     if (at === -1) return { before: [], target: entry.sentence.zh, after: [], translation: entry.sentence.en };
 
     const length = (from, to) => sentences.slice(from, to).map(plain).join(" ").length;
@@ -190,30 +241,97 @@
     return { before: sentences.slice(start, at), target: sentences[at], after: sentences.slice(at + 1, end) };
   }
 
-  function buildQuiz(i) {
-    const pool = learnable.filter((w) => firstSeen[w] <= i);
-    const fresh = shuffle(pool.filter((w) => firstSeen[w] === i)).slice(0, 3);
-    return fresh.map((w) => ({
-      word: w,
-      context: contextFor(ENTRIES[i], w),
-      options: shuffle([w, ...shuffle(pool.filter((x) => x !== w)).slice(0, 2)]),
-    }));
+  const planFor = (entry) => PRACTICE[entry.practice || "words"];
+
+  // Shuffled, but with snippets containing one of the page's new words first.
+  function preferNew(list, i, sourceOf = (x) => x) {
+    const hasNew = (x) => tokensIn(sourceOf(x)).some((w) => firstSeen[w] === i && learnable.includes(w));
+    return [...shuffle(list.filter(hasNew)), ...shuffle(list.filter((x) => !hasNew(x)))];
   }
+
+  // When the sentence of the day gets its own question, don't ask it twice.
+  const isDaily = (entry, source) => planFor(entry).daily && tokensIn(source).join() === tokensIn(entry.sentence.zh).join();
+
+  // Runs of 2–5 words written together as Chinese, e.g. "[我][很][冷]" (words spaced out
+  // inside English aren't real phrases).
+  function phrasesIn(entry, i) {
+    const runs = [...new Set(entry.paragraphs.flatMap((p) => p.match(/(?:\[[^\]]+\]){2,}/g) || []))]
+      .filter((run) => {
+        const tokens = tokensIn(run);
+        return tokens.length <= 5 && !isDaily(entry, run) && tokens.some((w) => learnable.includes(w));
+      });
+    return preferNew(runs, i);
+  }
+
+  // Whole Chinese sentences (3+ words) that come with an English {translation}.
+  function linesIn(entry, i) {
+    const lines = entry.paragraphs.flatMap((p) => [...p.matchAll(LINE)])
+      .map((m) => ({ source: m[1], translation: m[2] }))
+      .filter(({ source }) => tokensIn(source).length >= 3 && !isDaily(entry, source));
+    return preferNew(lines, i, (line) => line.source);
+  }
+
+  const question = (kind, source, context) => ({ kind, source, tokens: tokensIn(source), context });
+
+  function buildQuiz(i) {
+    const entry = ENTRIES[i];
+    const plan = planFor(entry);
+
+    // Hardest kinds first; slots a page can't fill fall through to the next easier kind.
+    const lines = linesIn(entry, i).slice(0, plan.lines)
+      .map(({ source, translation }) => question("line", source, { ...contextFor(entry, source), translation }));
+
+    const phraseSlots = plan.phrases + plan.lines - lines.length;
+    const phrases = phrasesIn(entry, i)
+      .filter((run) => !lines.some((q) => q.source.includes(run)))
+      .slice(0, phraseSlots)
+      .map((run) => question("phrase", run, contextFor(entry, run)));
+
+    const covered = new Set([...lines, ...phrases].flatMap((q) => q.tokens));
+    const wordSlots = plan.words + phraseSlots - phrases.length;
+    const words = shuffle(learnable.filter((w) => firstSeen[w] === i && !covered.has(w))).slice(0, wordSlots)
+      .map((w) => question("word", `[${w}]`, contextFor(entry, `[${w}]`)));
+
+    const daily = plan.daily
+      ? [question("daily", entry.sentence.zh, { before: [], target: entry.sentence.zh, after: [], translation: entry.sentence.en })]
+      : [];
+
+    return [...words, ...phrases, ...lines, ...daily];
+  }
+
+  // The answer's words plus a couple of others, shuffled so the order isn't given away.
+  function bankFor(q, i) {
+    const others = shuffle(learnable.filter((w) => firstSeen[w] <= i && !q.tokens.includes(w)))
+      .slice(0, q.kind === "word" ? 2 : 1);
+    let bank = shuffle([...q.tokens, ...others]);
+    for (let tries = 0; tries < 5 && q.tokens.length > 1 && inOrder(bank, q.tokens); tries++) bank = shuffle(bank);
+    return bank;
+  }
+  const inOrder = (bank, tokens) => bank.filter((w) => tokens.includes(w)).join() === tokens.join();
 
   // A typed answer counts if it's the characters, or their pinyin ignoring tones, spaces and case.
   const toLetters = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/v/g, "u").replace(/[^a-z]/g, "");
 
-  function answerMatches(answer, w) {
-    if (answer.replace(/[\s，。！？、,.!?]/g, "") === w) return "hanzi";
+  function answerMatches(answer, tokens) {
+    if (answer.replace(PUNCTUATION, "") === tokens.join("")) return "hanzi";
     const letters = toLetters(answer);
-    return letters && letters === toLetters(VOCAB[w].py) ? "pinyin" : null;
+    return letters && letters === tokens.map((w) => toLetters(VOCAB[w].py)).join("") ? "pinyin" : null;
+  }
+
+  // The characters at the start of a typed answer that are already correct.
+  function rightSoFar(answer, tokens) {
+    const typed = answer.replace(PUNCTUATION, "");
+    const goal = tokens.join("");
+    let n = 0;
+    while (n < typed.length && typed[n] === goal[n]) n++;
+    return goal.slice(0, n);
   }
 
   function renderContext(q, i) {
     const line = el("p", "ink-line");
     const part = (text, className) => {
       const span = el("span", className);
-      span.append(renderText(text, i, q.word));
+      span.append(renderText(text, i, q.source));
       return span;
     };
     q.context.before.forEach((s) => line.append(part(s, "ink-context"), " "));
@@ -225,35 +343,41 @@
   function renderInkGame(i) {
     const box = el("section", "ink");
     box.append(el("h3", null, "Oh no, Mashu walked through the ink!"));
+    const keyboardTip = "Use a Chinese keyboard (on a Mac: Pinyin – Simplified), or just type the pinyin.";
     box.append(el("p", "hint", state.finished.includes(i)
       ? "You already cleaned this page ✓ Play again if you like."
-      : "Type the word that belongs under each ink blot. Use a Chinese keyboard (on a Mac: Pinyin – Simplified), or just type the pinyin."));
+      : planFor(ENTRIES[i]) === PRACTICE.words
+        ? `Type the word that belongs under each ink blot. ${keyboardTip}`
+        : `Type what belongs under each ink blot. Some blots hide several words: the word bank has all the pieces, you put them in order. ${keyboardTip}`));
 
     const questions = buildQuiz(i);
     let left = questions.length;
 
     questions.forEach((q) => {
       const row = el("div", "ink-q");
+      const label = { phrase: "Several words", line: "A whole sentence", daily: "Write Mashu's sentence of the day" }[q.kind];
+      if (label) row.append(el("p", "ink-kind", label));
       const line = renderContext(q, i);
       row.append(line);
       if (q.context.translation) row.append(el("p", "ink-translation", `“${q.context.translation}”`));
 
-      // Word bank: the answer plus two others, visible but not clickable.
+      // Word bank: the answer's words plus others, visible but not clickable.
       const bank = el("div", "word-bank");
-      q.options.forEach((option) => {
+      bankFor(q, i).forEach((option) => {
         const chip = el("span", "bank-word");
         chip.lang = "zh-CN";
         chip.dataset.option = option;
         chip.append(el("span", "bank-zh", option), el("span", "bank-py", VOCAB[option].py));
         bank.append(chip);
       });
-      const answerChip = bank.querySelector(`[data-option="${CSS.escape(q.word)}"]`);
+      const answerText = plain(q.source).replace(/\s+/g, "");
 
       const form = el("form", "answer");
       const input = el("input", "answer-input");
       input.type = "text";
       input.lang = "zh-CN";
-      input.placeholder = "Type the word…";
+      input.placeholder = { word: "Type the word…", phrase: "Type the missing words…", line: "Write the whole sentence…", daily: "Write the whole sentence…" }[q.kind];
+      input.classList.toggle("long", q.kind !== "word");
       input.autocomplete = "off";
       input.spellcheck = false;
       input.setAttribute("autocapitalize", "off");
@@ -267,33 +391,46 @@
       const feedback = el("p", "ink-feedback");
       feedback.hidden = true;
 
-      let misses = 0;
+      // Hints get stronger each time. A word: its meaning, then the highlighted chip.
+      // Several words: reveal them from the start, one more each time (never the last).
+      const maxHint = q.kind === "word" ? 2 : q.tokens.length - 1;
+      let hintLevel = 0;
       let solved = false;
-      const showHint = () => {
-        feedback.hidden = false;
-        feedback.textContent = `💡 The hidden word means “${VOCAB[q.word].en}”.`;
-        if (misses >= 2) {
-          feedback.textContent += " It's the highlighted one in the word bank.";
-          answerChip.classList.add("hinted");
+      const showHint = (sofar = "") => {
+        hintLevel = Math.min(hintLevel + 1, maxHint);
+        let text;
+        if (q.kind === "word") {
+          text = `💡 The hidden word means “${VOCAB[q.tokens[0]].en}”.`;
+          if (hintLevel >= 2) {
+            text += " It's the highlighted one in the word bank.";
+            bank.querySelector(`[data-option="${CSS.escape(q.tokens[0])}"]`).classList.add("hinted");
+          }
+        } else {
+          text = `💡 It starts with: ${q.tokens.slice(0, hintLevel).join(" ")} …`;
         }
-        hintBtn.hidden = true;
+        feedback.hidden = false;
+        feedback.textContent = (sofar ? `✓ “${sofar}” is right so far. ` : "") + text;
+        hintBtn.hidden = hintLevel >= maxHint;
       };
-      hintBtn.addEventListener("click", showHint);
+      hintBtn.addEventListener("click", () => showHint());
 
       const solve = (how) => {
         solved = true;
-        line.querySelectorAll(".smudge").forEach((s) => s.replaceWith(wordButton(q.word, i)));
-        input.value = q.word;
+        line.querySelectorAll(".smudge").forEach((s) => s.replaceWith(renderText(q.source, i)));
+        input.value = answerText;
         input.classList.remove("wrong");
         input.disabled = checkBtn.disabled = true;
         hintBtn.hidden = true;
-        answerChip.classList.remove("hinted");
-        answerChip.classList.add("right");
+        bank.querySelectorAll(".bank-word").forEach((chip) => {
+          chip.classList.remove("hinted");
+          chip.classList.toggle("right", q.tokens.includes(chip.dataset.option));
+        });
         feedback.hidden = false;
         feedback.classList.add("right");
+        const shown = answerText.replace(/[。！？]+$/, "");
         feedback.textContent = how === "hanzi"
-          ? `✓ ${q.word}, well typed!`
-          : `✓ That's it: ${q.word}. Next time, try typing the characters with a Chinese keyboard.`;
+          ? `✓ ${shown}, well typed!`
+          : `✓ That's it: ${shown}. Next time, try typing the characters with a Chinese keyboard.`;
         row.classList.add("done");
         if (--left === 0) finishPage(i, box);
       };
@@ -301,14 +438,13 @@
       // `final` is an explicit Check/Enter; plain typing only ever accepts, never scolds.
       const tryAnswer = (final) => {
         if (solved) return;
-        const how = answerMatches(input.value, q.word);
+        const how = answerMatches(input.value, q.tokens);
         if (how) return solve(how);
         if (!final || !input.value.trim()) return;
-        misses++;
         input.classList.remove("wrong");
         void input.offsetWidth; // restart the shake animation
         input.classList.add("wrong");
-        showHint();
+        showHint(q.kind === "word" ? "" : rightSoFar(input.value, q.tokens));
       };
       // While a Chinese keyboard is composing, the box holds raw pinyin; wait for the characters.
       input.addEventListener("input", (e) => {

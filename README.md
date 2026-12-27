@@ -26,7 +26,11 @@ GitHub Pages serves the `main` branch as-is, so every push to `main` goes live w
 ## Writing a new page
 
 1. Add an entry to `js/entries.js`. Wrap Chinese words in brackets: `"[我] [喜欢] [睡觉]."`
-2. Add any new words to `js/vocab.js` (pinyin, meaning, optional note).
+2. Put the English meaning in braces after a fully Chinese sentence: `“[我][很][冷]！”{I'm cold!}`.
+   Readers can reveal it with an "EN" button, and the ink game can ask them to type that sentence.
+3. Set `practice` to choose the ink game's difficulty, from `"words"` up to `"story"`
+   (explained at the top of `js/entries.js`).
+4. Add any new words to `js/vocab.js` (pinyin, meaning, optional note).
    The browser console warns about any bracketed word that's missing.
 
 ## Files
