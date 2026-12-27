@@ -1,8 +1,9 @@
 # 麻薯的日记 · Mashu's Diary
 
-Learn Chinese from zero to HSK 2 (simplified) by reading the diary of Mashu, a round white cat in Beijing.
-6 weeks, 42 pages, covering the classic HSK 1 and HSK 2 word lists (~300 words) plus fun bonus words
-for everyday life: cafés, shopping, clothes, makeup, cooking, cute animals and exams.
+Learn Chinese from zero to the new HSK 2 (HSK 3.0, simplified) by reading the diary of Mashu, a round
+white cat in Beijing. 10 weeks, 70 pages, covering every word on the new HSK 1 and HSK 2 lists (2026
+syllabus, ~490 words) plus fun bonus words for everyday life: cafés, shopping, clothes, makeup, cooking,
+cute animals and exams.
 
 Live at **https://magdapoppins.github.io/mashu/**
 
@@ -10,6 +11,8 @@ Live at **https://magdapoppins.github.io/mashu/**
 
 Open `index.html` in a browser. No build step and no server needed.
 Progress (finished pages, collected and practised words) is saved in the browser's localStorage.
+Browsers can clear it (Safari does after 7 days without a visit), so the notebook has
+"Save my progress" / "Load progress" buttons that download and restore a JSON backup file.
 
 ## Publishing
 
@@ -27,8 +30,11 @@ GitHub Pages serves the `main` branch as-is, so every push to `main` goes live w
 - At the end of each page, Mashu smudges 5–6 words, phrases or whole sentences with ink. Type each
   one (with a Chinese keyboard, or as pinyin). A word bank shows the pieces to keep it easy, and
   later pages ask for longer answers.
-- Every word is labelled HSK 1, HSK 2 or Bonus. The notebook's "My HSK goal" shows how many HSK 1
-  and HSK 2 words you've typed correctly, and each page lists the new words it adds.
+- Every word is labelled with its level on the new HSK (HSK 1, HSK 2, HSK 3+) or as a Bonus word.
+  The notebook's "My HSK goal" shows how many HSK 1 and HSK 2 words you've typed correctly, and each
+  page lists the new words it adds.
+- 🔊 audio uses only Mandarin voices that run on the device, so no text is sent to an online
+  speech service. Without such a voice the 🔊 buttons are hidden.
 
 ## Writing a new page
 
@@ -37,8 +43,8 @@ GitHub Pages serves the `main` branch as-is, so every push to `main` goes live w
    Readers can reveal it with an "EN" button, and the ink game can ask them to type that sentence.
 3. Set `practice` to choose the ink game's difficulty, from `"words"` up to `"story"`
    (explained at the top of `js/entries.js`).
-4. Add any new words to `js/vocab.js` (pinyin, meaning, optional note, and `hsk: 1` or `hsk: 2`
-   for words on those lists).
+4. Add any new words to `js/vocab.js` (pinyin, meaning, optional note, and `hsk: 1`, `2` or `3`
+   for their level on the new HSK; `3` means HSK 3 and above).
    The browser console warns about any bracketed word that's missing.
 
 ## Phone check
@@ -59,3 +65,11 @@ Run it after changing the layout or colours.
 - `fonts/`: self-hosted Nunito and ZCOOL KuaiLe (SIL Open Font License, see the OFL files), so
   visitors' browsers never contact Google. Chinese text uses the device's own Chinese font.
 - `tools/check-mobile.mjs`: the phone and accessibility check
+
+## Credits
+
+- HSK levels come from the new HSK 3.0 (2026 syllabus) word lists in
+  [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary) (MIT, © 2026 Yanis
+  Zafirópulos). Only which words belong to which level is used; all pinyin, meanings and notes in
+  `js/vocab.js` are written for this project.
+- Fonts: Nunito and ZCOOL KuaiLe, SIL Open Font License (see `fonts/`).

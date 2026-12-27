@@ -24,16 +24,32 @@
 
   // The diary is an open book: any page can be read in any order. `finished` marks pages whose
   // ink game is done; `practised` holds words typed correctly at least once (the HSK goal).
-  const defaults = () => ({ page: 0, finished: [], collected: [], practised: [], pinyin: "auto" });
+  // `version` lets future releases migrate older saves and backup files.
+  const SAVE_VERSION = 2;
+  const defaults = () => ({ version: SAVE_VERSION, page: 0, finished: [], collected: [], practised: [], pinyin: "auto" });
   const state = load();
-  state.page = Math.min(state.page, ENTRIES.length - 1);
 
   function load() {
     try {
-      return { ...defaults(), ...JSON.parse(localStorage.getItem(STORAGE_KEY)) };
+      return sanitize(JSON.parse(localStorage.getItem(STORAGE_KEY)));
     } catch {
       return defaults();
     }
+  }
+
+  // Keeps only well-formed fields, so an old save or a hand-edited backup file can't break the app.
+  function sanitize(data) {
+    const clean = defaults();
+    if (!data || typeof data !== "object") return clean;
+    const words = (list) => (Array.isArray(list) ? [...new Set(list.filter((w) => typeof w === "string" && VOCAB[w]))] : []);
+    if (Number.isInteger(data.page) && data.page >= 0) clean.page = Math.min(data.page, ENTRIES.length - 1);
+    if (Array.isArray(data.finished)) {
+      clean.finished = [...new Set(data.finished.filter((n) => Number.isInteger(n) && n >= 0 && n < ENTRIES.length))];
+    }
+    clean.collected = words(data.collected);
+    clean.practised = words(data.practised);
+    if (["auto", "always", "off"].includes(data.pinyin)) clean.pinyin = data.pinyin;
+    return clean;
   }
 
   function save() {
@@ -65,18 +81,30 @@
   }
 
   const canSpeak = "speechSynthesis" in window;
-  if (canSpeak) speechSynthesis.getVoices(); // starts loading voices early
-  else document.body.classList.add("no-speech");
+  if (!canSpeak) document.body.classList.add("no-speech");
+
+  // Only Mandarin voices that run on the device. Online voices (like Chrome's "Google 普通话")
+  // would send the text to Google or Microsoft, and zh-HK voices speak Cantonese. Without a
+  // suitable voice the 🔊 buttons are hidden rather than falling back to the browser's choice.
+  let voice = null;
+  function pickVoice() {
+    const local = speechSynthesis.getVoices().filter((v) => v.localService);
+    const byLang = (pattern) => local.find((v) => pattern.test(v.lang));
+    voice = byLang(/^zh[-_]CN/i) || byLang(/^cmn/i) || byLang(/^zh[-_]TW/i) || null;
+    document.body.classList.toggle("no-speech", !voice);
+  }
+  if (canSpeak) {
+    pickVoice();
+    speechSynthesis.addEventListener("voiceschanged", pickVoice); // Chrome loads voices late
+  }
 
   function speak(text) {
-    if (!canSpeak) return;
+    if (!voice) return;
     speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "zh-CN";
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
     utterance.rate = 0.8;
-    const voices = speechSynthesis.getVoices();
-    const voice = voices.find((v) => /^zh[-_]CN/i.test(v.lang)) || voices.find((v) => v.lang.startsWith("zh"));
-    if (voice) utterance.voice = voice;
     speechSynthesis.speak(utterance);
   }
 
@@ -186,8 +214,9 @@
 
   // ---------- HSK levels ----------
 
-  const levelOf = (w) => VOCAB[w]?.hsk ?? 0; // 0 = fun bonus word
-  const LEVEL_LABEL = { 1: "HSK 1", 2: "HSK 2", 0: "Bonus" };
+  // Levels follow the new HSK (HSK 3.0, 2026 syllabus). 3 means "HSK 3 and above"; 0 = fun bonus word.
+  const levelOf = (w) => VOCAB[w]?.hsk ?? 0;
+  const LEVEL_LABEL = { 1: "HSK 1", 2: "HSK 2", 3: "HSK 3+", 0: "Bonus" };
 
   // "New today: 3 HSK 1 · 4 HSK 2 · 1 bonus", so each page shows what it adds towards the goal.
   function renderNewWords(i) {
@@ -195,7 +224,7 @@
     if (fresh.length === 0) return null;
     const line = el("p", "new-words");
     line.append(el("span", "new-words-label", "New today:"));
-    for (const level of [1, 2, 0]) {
+    for (const level of [1, 2, 3, 0]) {
       const n = fresh.filter((w) => levelOf(w) === level).length;
       if (n) line.append(el("span", `level-tag level-${level}`, `${n} ${LEVEL_LABEL[level]}`));
     }
@@ -583,11 +612,11 @@
     jump.querySelector(".jump-toggle").setAttribute("aria-expanded", "false");
   }
 
-  // Progress towards HSK 1 and HSK 2: a word counts once it's been typed correctly.
+  // Progress towards the new HSK 1 and HSK 2: a word counts once it's been typed correctly.
   function renderGoal() {
     const goal = el("section", "goal");
     goal.append(el("h2", "page-title", "My HSK goal"));
-    goal.append(el("p", "hint", "A word counts once you've typed it correctly in an ink game. Finish HSK 1, then HSK 2."));
+    goal.append(el("p", "hint", "Levels follow the new HSK (HSK 3.0): HSK 2 means about 500 words in total. A word counts once you've typed it correctly in an ink game."));
 
     for (const level of [1, 2]) {
       const all = learnable.filter((w) => levelOf(w) === level);
@@ -607,9 +636,11 @@
       goal.append(row);
     }
 
-    const bonus = learnable.filter((w) => levelOf(w) === 0);
-    const bonusDone = bonus.filter((w) => state.practised.includes(w)).length;
-    goal.append(el("p", "goal-extra", `Fun bonus words: ${bonusDone} / ${bonus.length} · Pages done: ${state.finished.length} / ${ENTRIES.length}`));
+    const extra = (level) => {
+      const all = learnable.filter((w) => levelOf(w) === level);
+      return `${all.filter((w) => state.practised.includes(w)).length} / ${all.length}`;
+    };
+    goal.append(el("p", "goal-extra", `Head start on HSK 3+: ${extra(3)} · Fun bonus words: ${extra(0)} · Pages done: ${state.finished.length} / ${ENTRIES.length}`));
     return goal;
   }
 
@@ -636,6 +667,8 @@
       wrap.append(grid);
     }
 
+    wrap.append(renderBackup());
+
     const reset = el("button", "btn btn-quiet", "Start the diary over");
     reset.type = "button";
     reset.addEventListener("click", () => {
@@ -647,6 +680,70 @@
     });
     wrap.append(reset);
     return wrap;
+  }
+
+  // ---------- Backup: progress lives only in this browser, which can clear it ----------
+
+  let backupNote = ""; // shown once on the next notebook render, e.g. after loading a file
+
+  function renderBackup() {
+    const box = el("section", "backup");
+    box.append(el("h3", null, "Keep your progress safe"));
+    box.append(el("p", "hint", "Your progress is saved only in this browser, which can clear it (Safari does after a week away). Save a copy, or load one on another device."));
+
+    const saveBtn = el("button", "btn", "💾 Save my progress");
+    saveBtn.type = "button";
+    saveBtn.addEventListener("click", exportProgress);
+
+    const file = el("input");
+    file.type = "file";
+    file.accept = ".json,application/json";
+    file.hidden = true;
+    file.addEventListener("change", () => file.files[0] && importProgress(file.files[0]));
+    const loadBtn = el("button", "btn", "📂 Load progress");
+    loadBtn.type = "button";
+    loadBtn.addEventListener("click", () => file.click());
+
+    const actions = el("div", "backup-actions");
+    actions.append(saveBtn, loadBtn, file);
+    const note = el("p", "backup-note", backupNote);
+    note.setAttribute("role", "status");
+    backupNote = "";
+    box.append(actions, note);
+    return box;
+  }
+
+  function exportProgress() {
+    navigator.storage?.persist?.(); // asks the browser not to clear this site's storage
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const link = el("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `mashu-progress-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  async function importProgress(file) {
+    let data = null;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      // handled below
+    }
+    const looksRight = data && typeof data === "object" && ["finished", "collected", "practised"].some((k) => Array.isArray(data[k]));
+    if (!looksRight) {
+      backupNote = "That file isn't a Mashu's Diary progress file, so nothing was changed.";
+    } else {
+      const hasProgress = state.finished.length || state.practised.length || state.collected.length;
+      if (hasProgress && !confirm("Replace the progress in this browser with the file's progress?")) return;
+      Object.assign(state, sanitize(data));
+      save();
+      const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+      backupNote = `Progress loaded: ${count(state.finished.length, "page")} done, ${count(state.practised.length, "word")} practised, ${state.collected.length} collected.`;
+    }
+    render();
   }
 
   // ---------- Word card ----------
