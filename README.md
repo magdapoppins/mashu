@@ -20,7 +20,8 @@ GitHub Pages serves the `main` branch as-is, so every push to `main` goes live w
   gradually turns into Chinese.
 - Tap a word to see its pinyin and meaning, hear it, and 🐾 collect it into the notebook.
 - With pinyin set to "Auto", the pinyin disappears once you've collected a word.
-- At the end of each page, Mashu smudges a few new words with ink. Pick the right one to turn the page.
+- At the end of each page, Mashu smudges a few new words with ink. Type each one (with a Chinese
+  keyboard, or as pinyin) to turn the page. A word bank shows the candidates to keep it easy.
 
 ## Writing a new page
 

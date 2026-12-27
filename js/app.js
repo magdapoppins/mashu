@@ -200,6 +200,15 @@
     }));
   }
 
+  // A typed answer counts if it's the characters, or their pinyin ignoring tones, spaces and case.
+  const toLetters = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/v/g, "u").replace(/[^a-z]/g, "");
+
+  function answerMatches(answer, w) {
+    if (answer.replace(/[\s，。！？、,.!?]/g, "") === w) return "hanzi";
+    const letters = toLetters(answer);
+    return letters && letters === toLetters(VOCAB[w].py) ? "pinyin" : null;
+  }
+
   function renderContext(q, i) {
     const line = el("p", "ink-line");
     const part = (text, className) => {
@@ -218,7 +227,7 @@
     box.append(el("h3", null, "Oh no, Mashu walked through the ink!"));
     box.append(el("p", "hint", state.finished.includes(i)
       ? "You already cleaned this page ✓ Play again if you like."
-      : "Pick the word that belongs under each ink blot."));
+      : "Type the word that belongs under each ink blot. Use a Chinese keyboard (on a Mac: Pinyin – Simplified), or just type the pinyin."));
 
     const questions = buildQuiz(i);
     let left = questions.length;
@@ -229,42 +238,89 @@
       row.append(line);
       if (q.context.translation) row.append(el("p", "ink-translation", `“${q.context.translation}”`));
 
-      const choices = el("div", "choices");
-      const hint = el("p", "ink-hint", `💡 The hidden word means “${VOCAB[q.word].en}”.`);
-      hint.hidden = true;
+      // Word bank: the answer plus two others, visible but not clickable.
+      const bank = el("div", "word-bank");
+      q.options.forEach((option) => {
+        const chip = el("span", "bank-word");
+        chip.lang = "zh-CN";
+        chip.dataset.option = option;
+        chip.append(el("span", "bank-zh", option), el("span", "bank-py", VOCAB[option].py));
+        bank.append(chip);
+      });
+      const answerChip = bank.querySelector(`[data-option="${CSS.escape(q.word)}"]`);
+
+      const form = el("form", "answer");
+      const input = el("input", "answer-input");
+      input.type = "text";
+      input.lang = "zh-CN";
+      input.placeholder = "Type the word…";
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      input.setAttribute("autocapitalize", "off");
+      input.setAttribute("aria-label", "Type the hidden word");
+      const checkBtn = el("button", "btn", "Check");
+      checkBtn.type = "submit";
       const hintBtn = el("button", "hint-btn", "💡 Hint");
       hintBtn.type = "button";
+      form.append(input, checkBtn, hintBtn);
+
+      const feedback = el("p", "ink-feedback");
+      feedback.hidden = true;
+
+      let misses = 0;
+      let solved = false;
       const showHint = () => {
-        hint.hidden = false;
+        feedback.hidden = false;
+        feedback.textContent = `💡 The hidden word means “${VOCAB[q.word].en}”.`;
+        if (misses >= 2) {
+          feedback.textContent += " It's the highlighted one in the word bank.";
+          answerChip.classList.add("hinted");
+        }
         hintBtn.hidden = true;
       };
       hintBtn.addEventListener("click", showHint);
 
-      q.options.forEach((option) => {
-        const btn = el("button", "choice");
-        btn.type = "button";
-        btn.lang = "zh-CN";
-        btn.append(el("span", "choice-zh", option), el("span", "choice-py", VOCAB[option].py));
-        btn.addEventListener("click", () => {
-          if (option !== q.word) {
-            btn.classList.remove("wrong");
-            void btn.offsetWidth; // restart the shake animation
-            btn.classList.add("wrong");
-            showHint();
-            return;
-          }
-          line.querySelectorAll(".smudge").forEach((s) => s.replaceWith(wordButton(q.word, i)));
-          choices.querySelectorAll(".choice").forEach((c) => (c.disabled = true));
-          hintBtn.hidden = true;
-          btn.classList.add("right");
-          row.classList.add("done");
-          if (--left === 0) finishPage(i, box);
-        });
-        choices.append(btn);
+      const solve = (how) => {
+        solved = true;
+        line.querySelectorAll(".smudge").forEach((s) => s.replaceWith(wordButton(q.word, i)));
+        input.value = q.word;
+        input.classList.remove("wrong");
+        input.disabled = checkBtn.disabled = true;
+        hintBtn.hidden = true;
+        answerChip.classList.remove("hinted");
+        answerChip.classList.add("right");
+        feedback.hidden = false;
+        feedback.classList.add("right");
+        feedback.textContent = how === "hanzi"
+          ? `✓ ${q.word}, well typed!`
+          : `✓ That's it: ${q.word}. Next time, try typing the characters with a Chinese keyboard.`;
+        row.classList.add("done");
+        if (--left === 0) finishPage(i, box);
+      };
+
+      // `final` is an explicit Check/Enter; plain typing only ever accepts, never scolds.
+      const tryAnswer = (final) => {
+        if (solved) return;
+        const how = answerMatches(input.value, q.word);
+        if (how) return solve(how);
+        if (!final || !input.value.trim()) return;
+        misses++;
+        input.classList.remove("wrong");
+        void input.offsetWidth; // restart the shake animation
+        input.classList.add("wrong");
+        showHint();
+      };
+      // While a Chinese keyboard is composing, the box holds raw pinyin; wait for the characters.
+      input.addEventListener("input", (e) => {
+        if (!e.isComposing) tryAnswer(false);
+      });
+      input.addEventListener("compositionend", () => tryAnswer(false));
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        tryAnswer(true);
       });
 
-      choices.append(hintBtn);
-      row.append(choices, hint);
+      row.append(bank, form, feedback);
       box.append(row);
     });
     return box;
@@ -300,25 +356,46 @@
   }
 
   // Page picker grouped by week; pages you haven't reached yet are locked.
+  // A custom menu (not a <select>) so it opens upward and closes on any outside click.
   function renderJump(i) {
-    const jump = el("select", "pager-jump");
-    jump.setAttribute("aria-label", "Jump to a page");
-    const groups = {};
+    const jump = el("div", "jump");
+    const toggle = el("button", "jump-toggle");
+    toggle.type = "button";
+    toggle.setAttribute("aria-haspopup", "true");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.append(el("span", "jump-label", `${ENTRIES[i].day} · ${ENTRIES[i].title}`), el("span", "jump-arrow", "▾"));
+
+    const menu = el("div", "jump-menu");
+    menu.hidden = true;
+    let week = null;
     ENTRIES.forEach((entry, n) => {
-      if (!groups[entry.week]) {
-        groups[entry.week] = el("optgroup");
-        groups[entry.week].label = `Week ${entry.week}`;
-        jump.append(groups[entry.week]);
+      if (entry.week !== week) {
+        week = entry.week;
+        menu.append(el("p", "jump-week", `Week ${week}`));
       }
       const locked = n > state.unlocked;
-      const option = el("option", null, `${locked ? "🔒 " : ""}${entry.day} · ${entry.title}`);
-      option.value = n;
-      option.disabled = locked;
-      option.selected = n === i;
-      groups[entry.week].append(option);
+      const item = el("button", "jump-item", `${locked ? "🔒 " : ""}${entry.day} · ${entry.title}`);
+      item.type = "button";
+      item.disabled = locked;
+      item.classList.toggle("current", n === i);
+      item.addEventListener("click", () => goTo(n));
+      menu.append(item);
     });
-    jump.addEventListener("change", () => goTo(Number(jump.value)));
+
+    toggle.addEventListener("click", () => {
+      if (!menu.hidden) return closeJump(jump);
+      menu.hidden = false;
+      toggle.setAttribute("aria-expanded", "true");
+      menu.querySelector(".current")?.scrollIntoView({ block: "nearest" });
+    });
+
+    jump.append(toggle, menu);
     return jump;
+  }
+
+  function closeJump(jump) {
+    jump.querySelector(".jump-menu").hidden = true;
+    jump.querySelector(".jump-toggle").setAttribute("aria-expanded", "false");
   }
 
   function renderNotebook() {
@@ -402,12 +479,17 @@
   // ---------- Events ----------
 
   document.addEventListener("click", (e) => {
+    document.querySelectorAll(".jump").forEach((jump) => {
+      if (!jump.contains(e.target)) closeJump(jump);
+    });
     const target = e.target.closest(".word, .sticker");
     if (target) return openCard(target.dataset.word);
     if (!card.hidden && !card.contains(e.target)) closeCard();
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeCard();
+    if (e.key !== "Escape") return;
+    closeCard();
+    document.querySelectorAll(".jump").forEach(closeJump);
   });
   card.querySelector(".card-close").addEventListener("click", closeCard);
   document.getElementById("card-speak").addEventListener("click", () => speak(cardWord));
