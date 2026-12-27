@@ -2,10 +2,17 @@
 
 Learn Chinese (HSK 1, simplified) by reading the diary of Mashu, a round white cat in Beijing.
 
+Live at **https://magdapoppins.github.io/mashu/**
+
 ## Run it
 
 Open `index.html` in a browser. No build step and no server needed.
 Progress (collected words, unlocked pages) is saved in the browser's localStorage.
+
+## Publishing
+
+GitHub Pages serves the `main` branch as-is, so every push to `main` goes live within a minute or two.
+`.nojekyll` tells Pages to skip Jekyll and serve the files untouched.
 
 ## How it works
 
