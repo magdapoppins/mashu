@@ -241,7 +241,15 @@
     return { before: sentences.slice(start, at), target: sentences[at], after: sentences.slice(at + 1, end) };
   }
 
-  const planFor = (entry) => PRACTICE[entry.practice || "words"];
+  ENTRIES.forEach((entry) => {
+    if (entry.practice && !PRACTICE[entry.practice]) {
+      console.warn(`[mashu] page ${entry.id} has unknown practice "${entry.practice}"; using "words"`);
+    }
+  });
+  const planFor = (entry) => PRACTICE[entry.practice] ?? PRACTICE.words;
+
+  // Words missing from vocab.js only get a console warning, so keep them out of questions.
+  const allKnown = (source) => tokensIn(source).every((w) => VOCAB[w]);
 
   // Shuffled, but with snippets containing one of the page's new words first.
   function preferNew(list, i, sourceOf = (x) => x) {
@@ -258,7 +266,7 @@
     const runs = [...new Set(entry.paragraphs.flatMap((p) => p.match(/(?:\[[^\]]+\]){2,}/g) || []))]
       .filter((run) => {
         const tokens = tokensIn(run);
-        return tokens.length <= 5 && !isDaily(entry, run) && tokens.some((w) => learnable.includes(w));
+        return tokens.length <= 5 && allKnown(run) && !isDaily(entry, run) && tokens.some((w) => learnable.includes(w));
       });
     return preferNew(runs, i);
   }
@@ -267,7 +275,7 @@
   function linesIn(entry, i) {
     const lines = entry.paragraphs.flatMap((p) => [...p.matchAll(LINE)])
       .map((m) => ({ source: m[1], translation: m[2] }))
-      .filter(({ source }) => tokensIn(source).length >= 3 && !isDaily(entry, source));
+      .filter(({ source }) => tokensIn(source).length >= 3 && allKnown(source) && !isDaily(entry, source));
     return preferNew(lines, i, (line) => line.source);
   }
 
@@ -292,7 +300,7 @@
     const words = shuffle(learnable.filter((w) => firstSeen[w] === i && !covered.has(w))).slice(0, wordSlots)
       .map((w) => question("word", `[${w}]`, contextFor(entry, `[${w}]`)));
 
-    const daily = plan.daily
+    const daily = plan.daily && allKnown(entry.sentence.zh)
       ? [question("daily", entry.sentence.zh, { before: [], target: entry.sentence.zh, after: [], translation: entry.sentence.en })]
       : [];
 
@@ -342,6 +350,16 @@
 
   function renderInkGame(i) {
     const box = el("section", "ink");
+    const questions = buildQuiz(i);
+
+    // Nothing to ask (e.g. a review page with no new words): count the page as done,
+    // otherwise the next page could never unlock. The pager is rendered after this.
+    if (questions.length === 0) {
+      markFinished(i);
+      box.append(el("h3", null, "No ink today"), el("p", "ink-done", "Mashu kept her paws clean. On to the next page! 🐾"));
+      return box;
+    }
+
     box.append(el("h3", null, "Oh no, Mashu walked through the ink!"));
     const keyboardTip = "Use a Chinese keyboard (on a Mac: Pinyin – Simplified), or just type the pinyin.";
     box.append(el("p", "hint", state.finished.includes(i)
@@ -350,7 +368,6 @@
         ? `Type the word that belongs under each ink blot. ${keyboardTip}`
         : `Type what belongs under each ink blot. Some blots hide several words: the word bank has all the pieces, you put them in order. ${keyboardTip}`));
 
-    const questions = buildQuiz(i);
     let left = questions.length;
 
     questions.forEach((q) => {
@@ -462,10 +479,14 @@
     return box;
   }
 
-  function finishPage(i, box) {
+  function markFinished(i) {
     if (!state.finished.includes(i)) state.finished.push(i);
     state.unlocked = Math.max(state.unlocked, Math.min(i + 1, ENTRIES.length - 1));
     save();
+  }
+
+  function finishPage(i, box) {
+    markFinished(i);
     box.append(el("p", "ink-done", "All clean! Mashu purrs a thank-you. 🐾"));
     app.querySelector(".pager").replaceWith(renderPager(i));
   }

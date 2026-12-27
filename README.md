@@ -33,6 +33,14 @@ GitHub Pages serves the `main` branch as-is, so every push to `main` goes live w
 4. Add any new words to `js/vocab.js` (pinyin, meaning, optional note).
    The browser console warns about any bracketed word that's missing.
 
+## Phone check
+
+`node tools/check-mobile.mjs` opens the site in headless Chrome at three phone sizes (393, 375
+and 320px wide) and checks that nothing overflows the screen, tap targets are at least 24×24px,
+inputs won't make iOS zoom in, and the axe accessibility checker finds no WCAG 2.2 AA problems.
+It needs Node 22+ and Google Chrome, saves screenshots to a temp folder, and exits 1 on problems.
+Run it after changing the layout or colours.
+
 ## Files
 
 - `index.html`: page shell and word card
@@ -40,3 +48,6 @@ GitHub Pages serves the `main` branch as-is, so every push to `main` goes live w
 - `js/vocab.js`: dictionary of every word used
 - `js/entries.js`: the diary pages
 - `js/app.js`: rendering, word card, ink game, notebook
+- `fonts/`: self-hosted Nunito and ZCOOL KuaiLe (SIL Open Font License, see the OFL files), so
+  visitors' browsers never contact Google. Chinese text uses the device's own Chinese font.
+- `tools/check-mobile.mjs`: the phone and accessibility check
