@@ -97,6 +97,7 @@ button { font: inherit; color: inherit; }
 .tab:hover { background: var(--paper); }
 .tab.active { background: var(--paper); box-shadow: var(--shadow); }
 
+.badge:empty { display: none; }
 .badge {
   display: inline-block;
   min-width: 1.6em;
@@ -530,7 +531,7 @@ body.no-speech .speak-only { display: none; }
 .card-level { margin-top: 6px; }
 .card-note { margin: 10px 0 0; color: var(--muted); font-size: 0.9rem; }
 .card-note:empty { display: none; }
-.card-actions { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+.card-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
 #card-collect.is-collected { background: var(--mint); border-color: var(--mint); }
 
 @keyframes pop {
@@ -540,3 +541,54 @@ body.no-speech .speak-only { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .card, .answer-input.wrong { animation: none; }
 }
+
+/* ---------- Review ---------- */
+
+.review-next { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; }
+
+/* ---------- Writing practice ---------- */
+
+.writer {
+  width: min(380px, calc(100% - 32px));
+  padding: 18px 20px 20px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 12px 40px rgba(61, 53, 48, 0.25);
+}
+.writer::backdrop { background: rgba(61, 53, 48, 0.35); }
+.writer-head { display: flex; align-items: center; justify-content: space-between; }
+.writer-title { margin: 0; font-size: 2rem; font-weight: 500; }
+.writer-close { position: static; }
+.writer-info { margin: 2px 0 10px; color: var(--muted); font-family: var(--font-py); }
+.writer-steps { display: flex; gap: 6px; margin-bottom: 10px; }
+.writer-steps[hidden] { display: none; }
+.writer-step {
+  min-width: 44px;
+  min-height: 36px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.writer-step[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+
+/* 田字格: the square practice grid with a centre cross and diagonals */
+.writer-box {
+  width: min(260px, 100%);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  touch-action: none; /* drawing shouldn't scroll the page */
+  background:
+    linear-gradient(to right, transparent calc(50% - 0.5px), var(--grid-strong) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(50% - 0.5px), var(--grid-strong) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(45deg, transparent calc(50% - 0.5px), var(--grid) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(-45deg, transparent calc(50% - 0.5px), var(--grid) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    #fff;
+}
+.writer-status { min-height: 2.6em; margin: 10px 0; color: var(--muted); font-size: 0.9rem; text-align: center; }
+.writer-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }

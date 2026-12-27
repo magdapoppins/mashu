@@ -24,16 +24,33 @@ const DEVICES = [
   { name: "small Android", width: 320, height: 640, scale: 2 },
 ];
 
-const progress = (page, unlocked = page) => ({ page, unlocked, finished: [], collected: ["我", "猫", "喜欢"], pinyin: "auto" });
+const progress = (page) => ({ version: 3, page, finished: [], collected: ["我", "猫", "喜欢"], practised: [], srs: {}, written: [], pinyin: "auto" });
+// A review deck with a few words due now, for the Review tab.
+const withDueWords = (state) => {
+  const now = Date.now(), day = 86400000;
+  const words = ["猫", "茶", "书", "喝", "看"];
+  return { ...state, practised: words, srs: Object.fromEntries(words.map((w, n) => [w, { s: 3, d: 5, reps: 1, lapses: 0, last: now - (4 + n) * day, due: now - day }])) };
+};
 
 // Each scenario loads the site with some saved progress, then puts it into a state to check.
 const SCENARIOS = [
   { name: "first page", state: progress(0) },
-  { name: "week 4 sentence typing", state: progress(24, 27), action: `document.querySelector(".ink").scrollIntoView()` },
-  { name: "page menu open", state: progress(9, 27), action: `document.querySelector(".jump-toggle").click(); document.querySelector(".pager").scrollIntoView({ block: "end" })` },
+  { name: "week 4 sentence typing", state: progress(24), action: `document.querySelector(".ink").scrollIntoView()` },
+  { name: "page menu open", state: progress(9), action: `document.querySelector(".jump-toggle").click(); document.querySelector(".pager").scrollIntoView({ block: "end" })` },
   { name: "word card open", state: progress(0), action: `document.querySelector(".story .word").click()` },
-  { name: "English meaning open", state: progress(14, 27), action: `document.querySelector(".story .tr-btn").click()` },
+  { name: "English meaning open", state: progress(14), action: `document.querySelector(".story .tr-btn").click()` },
   { name: "notebook", state: progress(3), action: `document.querySelector('.tab[data-view="notebook"]').click()` },
+  { name: "review tab", state: withDueWords(progress(0)), action: `document.querySelector('.tab[data-view="review"]').click()` },
+  {
+    name: "writing practice",
+    state: progress(0),
+    // Opens the ✍️ dialog from a word card and waits for the stroke data to load.
+    action: `(async () => {
+      document.querySelector(".story .word").click();
+      document.getElementById("card-write").click();
+      for (let t = 0; t < 50 && !document.querySelector("#writer-target svg"); t++) await new Promise((r) => setTimeout(r, 100));
+    })()`,
+  },
 ];
 
 // Runs inside the page; returns hard problems and softer warnings.

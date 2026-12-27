@@ -33,6 +33,13 @@ GitHub Pages serves the `main` branch as-is, so every push to `main` goes live w
 - Every word is labelled with its level on the new HSK (HSK 1, HSK 2, HSK 3+) or as a Bonus word.
   The notebook's "My HSK goal" shows how many HSK 1 and HSK 2 words you've typed correctly, and each
   page lists the new words it adds.
+- 🔁 Review: every word typed correctly in an ink game joins a review deck. A small FSRS-5
+  scheduler (`js/fsrs.js`, default parameters) brings each word back just before you'd likely
+  forget it, as an ink question in the sentence where you first met it. Clean answers push a word
+  further out; hints, pinyin or wrong tries bring it back sooner.
+- ✍️ Writing practice: the word card's "Write" button opens a 田字格 practice grid where you can
+  watch the stroke order and then draw each character (Hanzi Writer). The new HSK 2 asks you to
+  handwrite characters, and the HSK goal counts the ones you've written.
 - 🔊 audio uses only Mandarin voices that run on the device, so no text is sent to an online
   speech service. Without such a voice the 🔊 buttons are hidden.
 
@@ -64,6 +71,11 @@ Run it after changing the layout or colours.
 - `js/app.js`: rendering, word card, ink game, notebook
 - `fonts/`: self-hosted Nunito and ZCOOL KuaiLe (SIL Open Font License, see the OFL files), so
   visitors' browsers never contact Google. Chinese text uses the device's own Chinese font.
+- `js/fsrs.js`: the spaced-repetition scheduler
+- `vendor/hanzi-writer/`: Hanzi Writer 3.7.3 (MIT), loaded only when writing practice opens
+- `vendor/hanzi-writer-data/chars.js`: stroke data for the diary's characters, generated from
+  hanzi-writer-data 2.0.1 (Arphic Public License, see `ARPHICPL.TXT`). Regenerate it when new
+  characters are added to `js/vocab.js`.
 - `tools/check-mobile.mjs`: the phone and accessibility check
 
 ## Credits
@@ -73,3 +85,9 @@ Run it after changing the layout or colours.
   Zafirópulos). Only which words belong to which level is used; all pinyin, meanings and notes in
   `js/vocab.js` are written for this project.
 - Fonts: Nunito and ZCOOL KuaiLe, SIL Open Font License (see `fonts/`).
+- Writing practice: [Hanzi Writer](https://github.com/chanind/hanzi-writer) (MIT, © David Chanin) with
+  stroke data from [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data) / Make Me a Hanzi
+  (Arphic Public License, © Arphic Technology Co., Ltd. and Shaunak Kishore). Both are self-hosted;
+  the app always passes its own data loader, so Hanzi Writer never contacts its default CDN.
+- Spaced repetition: the FSRS algorithm by the [open-spaced-repetition](https://github.com/open-spaced-repetition)
+  project, reimplemented in `js/fsrs.js` with its published default parameters.

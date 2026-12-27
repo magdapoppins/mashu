@@ -23,11 +23,13 @@
   // ---------- State (saved in this browser only) ----------
 
   // The diary is an open book: any page can be read in any order. `finished` marks pages whose
-  // ink game is done; `practised` holds words typed correctly at least once (the HSK goal).
-  // `version` lets future releases migrate older saves and backup files.
-  const SAVE_VERSION = 2;
-  const defaults = () => ({ version: SAVE_VERSION, page: 0, finished: [], collected: [], practised: [], pinyin: "auto" });
+  // ink game is done; `practised` holds words typed correctly at least once (the HSK goal);
+  // `srs` holds each practised word's review schedule (see js/fsrs.js); `written` holds characters
+  // drawn correctly in writing practice. `version` lets releases migrate older saves and backups.
+  const SAVE_VERSION = 3;
+  const defaults = () => ({ version: SAVE_VERSION, page: 0, finished: [], collected: [], practised: [], srs: {}, written: [], pinyin: "auto" });
   const state = load();
+  scheduleUnscheduled();
 
   function load() {
     try {
@@ -48,6 +50,11 @@
     }
     clean.collected = words(data.collected);
     clean.practised = words(data.practised);
+    const isCard = (c) => c && ["s", "d", "due", "last", "reps", "lapses"].every((k) => Number.isFinite(c[k])) && c.s > 0;
+    if (data.srs && typeof data.srs === "object") {
+      for (const [w, card] of Object.entries(data.srs)) if (VOCAB[w] && isCard(card)) clean.srs[w] = card;
+    }
+    if (Array.isArray(data.written)) clean.written = [...new Set(data.written.filter((c) => typeof c === "string" && /^[\u4e00-\u9fff]$/.test(c)))];
     if (["auto", "always", "off"].includes(data.pinyin)) clean.pinyin = data.pinyin;
     return clean;
   }
@@ -61,6 +68,18 @@
   }
 
   const isCollected = (w) => state.collected.includes(w);
+
+  // Words practised before reviews existed (saves older than version 3) get a schedule,
+  // spread over the next week so they don't all come due on the same day.
+  function scheduleUnscheduled() {
+    const now = Date.now();
+    const waiting = state.practised.filter((w) => !state.srs[w]);
+    waiting.forEach((w, n) => {
+      const card = FSRS.review(null, 3, now);
+      state.srs[w] = { ...card, due: now + (1 + (n % 7)) * FSRS.DAY };
+    });
+    if (waiting.length) save();
+  }
 
   // ---------- Small helpers ----------
 
@@ -178,9 +197,10 @@
   function render() {
     document.body.dataset.pinyin = state.pinyin;
     document.getElementById("pinyin").value = state.pinyin;
-    document.getElementById("count").textContent = state.collected.length;
+    updateBadges();
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === view));
-    app.replaceChildren(view === "diary" ? renderPage(state.page) : renderNotebook());
+    const views = { diary: () => renderPage(state.page), review: renderReview, notebook: renderNotebook };
+    app.replaceChildren(views[view]());
   }
 
   function goTo(i) {
@@ -419,115 +439,131 @@
         : `Type what belongs under each ink blot. Some blots hide several words: the word bank has all the pieces, you put them in order. ${keyboardTip}`));
 
     let left = questions.length;
-
     questions.forEach((q) => {
-      const row = el("div", "ink-q");
-      const label = { phrase: "Several words", line: "A whole sentence", daily: "Write Mashu's sentence of the day" }[q.kind];
-      if (label) row.append(el("p", "ink-kind", label));
-      const line = renderContext(q, i);
-      row.append(line);
-      if (q.context.translation) row.append(el("p", "ink-translation", `“${q.context.translation}”`));
-
-      // Word bank: the answer's words plus others, visible but not clickable.
-      const bank = el("div", "word-bank");
-      bankFor(q, i).forEach((option) => {
-        const chip = el("span", "bank-word");
-        chip.lang = "zh-CN";
-        chip.dataset.option = option;
-        chip.append(el("span", "bank-zh", option), el("span", "bank-py", VOCAB[option].py));
-        bank.append(chip);
-      });
-      const answerText = plain(q.source).replace(/\s+/g, "");
-
-      const form = el("form", "answer");
-      const input = el("input", "answer-input");
-      input.type = "text";
-      input.lang = "zh-CN";
-      input.placeholder = { word: "Type the word…", phrase: "Type the missing words…", line: "Write the whole sentence…", daily: "Write the whole sentence…" }[q.kind];
-      input.classList.toggle("long", q.kind !== "word");
-      input.autocomplete = "off";
-      input.spellcheck = false;
-      input.setAttribute("autocapitalize", "off");
-      input.setAttribute("aria-label", "Type the hidden word");
-      const checkBtn = el("button", "btn", "Check");
-      checkBtn.type = "submit";
-      const hintBtn = el("button", "hint-btn", "💡 Hint");
-      hintBtn.type = "button";
-      form.append(input, checkBtn, hintBtn);
-
-      const feedback = el("p", "ink-feedback");
-      feedback.hidden = true;
-
-      // Hints get stronger each time. A word: its meaning, then the highlighted chip.
-      // Several words: reveal them from the start, one more each time (never the last).
-      const maxHint = q.kind === "word" ? 2 : q.tokens.length - 1;
-      let hintLevel = 0;
-      let solved = false;
-      const showHint = (sofar = "") => {
-        hintLevel = Math.min(hintLevel + 1, maxHint);
-        let text;
-        if (q.kind === "word") {
-          text = `💡 The hidden word means “${VOCAB[q.tokens[0]].en}”.`;
-          if (hintLevel >= 2) {
-            text += " It's the highlighted one in the word bank.";
-            bank.querySelector(`[data-option="${CSS.escape(q.tokens[0])}"]`).classList.add("hinted");
-          }
-        } else {
-          text = `💡 It starts with: ${q.tokens.slice(0, hintLevel).join(" ")} …`;
-        }
-        feedback.hidden = false;
-        feedback.textContent = (sofar ? `✓ “${sofar}” is right so far. ` : "") + text;
-        hintBtn.hidden = hintLevel >= maxHint;
-      };
-      hintBtn.addEventListener("click", () => showHint());
-
-      const solve = (how) => {
-        solved = true;
-        line.querySelectorAll(".smudge").forEach((s) => s.replaceWith(renderText(q.source, i)));
-        input.value = answerText;
-        input.classList.remove("wrong");
-        input.disabled = checkBtn.disabled = true;
-        hintBtn.hidden = true;
-        bank.querySelectorAll(".bank-word").forEach((chip) => {
-          chip.classList.remove("hinted");
-          chip.classList.toggle("right", q.tokens.includes(chip.dataset.option));
-        });
-        feedback.hidden = false;
-        feedback.classList.add("right");
-        const shown = answerText.replace(/[。！？]+$/, "");
-        feedback.textContent = how === "hanzi"
-          ? `✓ ${shown}, well typed!`
-          : `✓ That's it: ${shown}. Next time, try typing the characters with a Chinese keyboard.`;
-        row.classList.add("done");
-        practise(q.tokens);
+      box.append(renderQuestion(q, i, (result) => {
+        practise(q.tokens, gradeFor(q, result));
         if (--left === 0) finishPage(i, box);
-      };
-
-      // `final` is an explicit Check/Enter; plain typing only ever accepts, never scolds.
-      const tryAnswer = (final) => {
-        if (solved) return;
-        const how = answerMatches(input.value, q.tokens);
-        if (how) return solve(how);
-        if (!final || !input.value.trim()) return;
-        input.classList.remove("wrong");
-        void input.offsetWidth; // restart the shake animation
-        input.classList.add("wrong");
-        showHint(q.kind === "word" ? "" : rightSoFar(input.value, q.tokens));
-      };
-      // While a Chinese keyboard is composing, the box holds raw pinyin; wait for the characters.
-      input.addEventListener("input", (e) => {
-        if (!e.isComposing) tryAnswer(false);
-      });
-      input.addEventListener("compositionend", () => tryAnswer(false));
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        tryAnswer(true);
-      });
-
-      row.append(bank, form, feedback);
-      box.append(row);
+      }));
     });
     return box;
+  }
+
+  // One ink question: the blotted context, a word bank, an answer box and hints.
+  // `i` is the diary page the context comes from; `onSolved` gets { how, misses, hinted }.
+  function renderQuestion(q, i, onSolved) {
+    const row = el("div", "ink-q");
+    const label = { phrase: "Several words", line: "A whole sentence", daily: "Write Mashu's sentence of the day" }[q.kind];
+    if (label) row.append(el("p", "ink-kind", label));
+    const line = renderContext(q, i);
+    row.append(line);
+    if (q.context.translation) row.append(el("p", "ink-translation", `“${q.context.translation}”`));
+
+    // Word bank: the answer's words plus others, visible but not clickable.
+    const bank = el("div", "word-bank");
+    bankFor(q, i).forEach((option) => {
+      const chip = el("span", "bank-word");
+      chip.lang = "zh-CN";
+      chip.dataset.option = option;
+      chip.append(el("span", "bank-zh", option), el("span", "bank-py", VOCAB[option].py));
+      bank.append(chip);
+    });
+    const answerText = plain(q.source).replace(/\s+/g, "");
+
+    const form = el("form", "answer");
+    const input = el("input", "answer-input");
+    input.type = "text";
+    input.lang = "zh-CN";
+    input.placeholder = { word: "Type the word…", phrase: "Type the missing words…", line: "Write the whole sentence…", daily: "Write the whole sentence…" }[q.kind];
+    input.classList.toggle("long", q.kind !== "word");
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("autocapitalize", "off");
+    input.setAttribute("aria-label", "Type the hidden word");
+    const checkBtn = el("button", "btn", "Check");
+    checkBtn.type = "submit";
+    const hintBtn = el("button", "hint-btn", "💡 Hint");
+    hintBtn.type = "button";
+    form.append(input, checkBtn, hintBtn);
+
+    const feedback = el("p", "ink-feedback");
+    feedback.hidden = true;
+
+    // Hints get stronger each time. A word: its meaning, then the highlighted chip.
+    // Several words: reveal them from the start, one more each time (never the last).
+    const maxHint = q.kind === "word" ? 2 : q.tokens.length - 1;
+    let hintLevel = 0;
+    let misses = 0;
+    let solved = false;
+    const showHint = (sofar = "") => {
+      hintLevel = Math.min(hintLevel + 1, maxHint);
+      let text;
+      if (q.kind === "word") {
+        text = `💡 The hidden word means “${VOCAB[q.tokens[0]].en}”.`;
+        if (hintLevel >= 2) {
+          text += " It's the highlighted one in the word bank.";
+          bank.querySelector(`[data-option="${CSS.escape(q.tokens[0])}"]`).classList.add("hinted");
+        }
+      } else {
+        text = `💡 It starts with: ${q.tokens.slice(0, hintLevel).join(" ")} …`;
+      }
+      feedback.hidden = false;
+      feedback.textContent = (sofar ? `✓ “${sofar}” is right so far. ` : "") + text;
+      hintBtn.hidden = hintLevel >= maxHint;
+    };
+    hintBtn.addEventListener("click", () => showHint());
+
+    const solve = (how) => {
+      solved = true;
+      line.querySelectorAll(".smudge").forEach((s) => s.replaceWith(renderText(q.source, i)));
+      input.value = answerText;
+      input.classList.remove("wrong");
+      input.disabled = checkBtn.disabled = true;
+      hintBtn.hidden = true;
+      bank.querySelectorAll(".bank-word").forEach((chip) => {
+        chip.classList.remove("hinted");
+        chip.classList.toggle("right", q.tokens.includes(chip.dataset.option));
+      });
+      feedback.hidden = false;
+      feedback.classList.add("right");
+      const shown = answerText.replace(/[。！？]+$/, "");
+      feedback.textContent = how === "hanzi"
+        ? `✓ ${shown}, well typed!`
+        : `✓ That's it: ${shown}. Next time, try typing the characters with a Chinese keyboard.`;
+      row.classList.add("done");
+      onSolved({ how, misses, hinted: hintLevel > 0 });
+    };
+
+    // `final` is an explicit Check/Enter; plain typing only ever accepts, never scolds.
+    const tryAnswer = (final) => {
+      if (solved) return;
+      const how = answerMatches(input.value, q.tokens);
+      if (how) return solve(how);
+      if (!final || !input.value.trim()) return;
+      misses++;
+      input.classList.remove("wrong");
+      void input.offsetWidth; // restart the shake animation
+      input.classList.add("wrong");
+      showHint(q.kind === "word" ? "" : rightSoFar(input.value, q.tokens));
+    };
+    // While a Chinese keyboard is composing, the box holds raw pinyin; wait for the characters.
+    input.addEventListener("input", (e) => {
+      if (!e.isComposing) tryAnswer(false);
+    });
+    input.addEventListener("compositionend", () => tryAnswer(false));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      tryAnswer(true);
+    });
+
+    row.append(bank, form, feedback);
+    return row;
+  }
+
+  // How well an answer went, as a spaced-repetition grade: 1 forgot, 2 hard, 3 good.
+  // A single word typed wrong first counts as forgotten; longer answers are gentler.
+  function gradeFor(q, { how, misses, hinted }) {
+    if (misses > 0) return q.kind === "word" ? 1 : 2;
+    return hinted || how === "pinyin" ? 2 : 3;
   }
 
   function markFinished(i) {
@@ -535,12 +571,19 @@
     save();
   }
 
-  // Words typed correctly in the ink game count towards the HSK goal.
-  function practise(tokens) {
-    const fresh = tokens.filter((w) => learnable.includes(w) && !state.practised.includes(w));
-    if (fresh.length === 0) return;
-    state.practised = [...state.practised, ...fresh];
+  // Words typed correctly in the ink game count towards the HSK goal and join the review deck.
+  // A word that's already scheduled is only rescheduled when it's due or was answered wrong,
+  // so replaying a page doesn't push its reviews further and further away.
+  function practise(tokens, grade) {
+    const now = Date.now();
+    for (const w of tokens) {
+      if (!learnable.includes(w)) continue;
+      if (!state.practised.includes(w)) state.practised = [...state.practised, w];
+      const card = state.srs[w];
+      if (!card || card.due <= now || grade === 1) state.srs[w] = FSRS.review(card ?? null, grade, now);
+    }
     save();
+    updateBadges();
   }
 
   function finishPage(i, box) {
@@ -641,6 +684,8 @@
       return `${all.filter((w) => state.practised.includes(w)).length} / ${all.length}`;
     };
     goal.append(el("p", "goal-extra", `Head start on HSK 3+: ${extra(3)} · Fun bonus words: ${extra(0)} · Pages done: ${state.finished.length} / ${ENTRIES.length}`));
+    const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    goal.append(el("p", "goal-extra", `🔁 ${count(Object.keys(state.srs).length, "word")} in review (${dueWords().length} due now) · ✍️ ${count(state.written.length, "character")} written by hand`));
     return goal;
   }
 
@@ -746,6 +791,188 @@
     render();
   }
 
+  // ---------- Review: words come back just before you'd forget them ----------
+
+  const REVIEW_SIZE = 10;
+  const dueWords = (now = Date.now()) => Object.keys(state.srs).filter((w) => VOCAB[w] && state.srs[w].due <= now);
+
+  function updateBadges() {
+    document.getElementById("count").textContent = state.collected.length;
+    document.getElementById("due-count").textContent = dueWords().length || "";
+  }
+
+  function whenText(time) {
+    const days = Math.round((time - Date.now()) / FSRS.DAY);
+    if (days <= 0) return "today";
+    return days === 1 ? "tomorrow" : `in ${days} days`;
+  }
+
+  function renderReview() {
+    const wrap = el("section", "notebook review");
+    wrap.append(el("h2", "page-title", "Review"));
+    const deck = Object.keys(state.srs).filter((w) => VOCAB[w]);
+
+    if (deck.length === 0) {
+      wrap.append(el("p", "empty", "Nothing to review yet. Every word you type correctly in an ink game joins your review deck, and comes back here just before you'd forget it."));
+      return wrap;
+    }
+
+    // Most-forgotten words first, a short session at a time.
+    const now = Date.now();
+    const due = dueWords(now);
+    const session = due
+      .sort((a, b) => FSRS.retrievability(state.srs[a], now) - FSRS.retrievability(state.srs[b], now))
+      .slice(0, REVIEW_SIZE);
+
+    if (session.length === 0) {
+      const next = Math.min(...deck.map((w) => state.srs[w].due));
+      wrap.append(el("p", "ink-done", "All caught up! 🐾"));
+      wrap.append(el("p", "hint", `${deck.length} words in your review deck. The next one is due ${whenText(next)}.`));
+      return wrap;
+    }
+
+    const more = due.length > session.length ? ` Here are the ${session.length} you're most likely to forget.` : "";
+    wrap.append(el("p", "hint", `${due.length} word${due.length === 1 ? "" : "s"} to review.${more} Each one is in the sentence where you first met it. The better you know a word, the longer until it comes back.`));
+
+    let left = session.length;
+    session.forEach((w) => {
+      const i = firstSeen[w];
+      const q = question("word", `[${w}]`, contextFor(ENTRIES[i], `[${w}]`));
+      const row = renderQuestion(q, i, (result) => {
+        state.srs[w] = FSRS.review(state.srs[w], gradeFor(q, result));
+        save();
+        updateBadges();
+        const after = el("p", "review-next", `Next review: ${whenText(state.srs[w].due)}. `);
+        after.append(writeButton(w));
+        row.append(after);
+        if (--left === 0) wrap.append(el("p", "ink-done", "Review done! Mashu is proud of you. 🐾"));
+      });
+      wrap.append(row);
+    });
+    return wrap;
+  }
+
+  // ---------- Writing practice (Hanzi Writer, self-hosted) ----------
+
+  const writer = document.getElementById("writer");
+  const writerTarget = document.getElementById("writer-target");
+  const writerStatus = writer.querySelector(".writer-status");
+  let hanzi = null; // the HanziWriter instance for the current character
+  let writerChars = [];
+  let writerAt = 0;
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const script = el("script");
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error(`couldn't load ${src}`));
+      document.head.append(script);
+    });
+  }
+
+  // The library and its stroke data (~370 KB compressed) load the first time they're needed.
+  let writerLoading = null;
+  const loadWriter = () =>
+    (writerLoading ??= Promise.all([
+      loadScript("vendor/hanzi-writer/hanzi-writer.min.js"),
+      loadScript("vendor/hanzi-writer-data/chars.js"),
+    ]).catch((error) => {
+      writerLoading = null; // allow another try
+      throw error;
+    }));
+
+  function writeButton(w) {
+    const btn = el("button", "hint-btn", "✍️ Practise writing");
+    btn.type = "button";
+    btn.addEventListener("click", () => openWriter(w));
+    return btn;
+  }
+
+  async function openWriter(word) {
+    closeCard();
+    writerChars = [...word].filter((c) => /[\u4e00-\u9fff]/.test(c));
+    writer.querySelector(".writer-title").textContent = word;
+    writer.querySelector(".writer-info").textContent = VOCAB[word] ? `${VOCAB[word].py} · ${VOCAB[word].en}` : "";
+    writerTarget.replaceChildren();
+    writerStatus.textContent = "Loading…";
+    writer.showModal();
+    try {
+      await loadWriter();
+    } catch {
+      writerStatus.textContent = "Writing practice couldn't load. Check your connection and try again.";
+      return;
+    }
+    showCharacter(0);
+  }
+
+  function showCharacter(n) {
+    writerAt = n;
+    const char = writerChars[n];
+    const steps = writer.querySelector(".writer-steps");
+    steps.replaceChildren(...writerChars.map((c, k) => {
+      const step = el("button", "writer-step", `${c}${state.written.includes(c) ? " ✓" : ""}`);
+      step.type = "button";
+      step.lang = "zh-CN";
+      step.setAttribute("aria-pressed", String(k === n));
+      step.addEventListener("click", () => showCharacter(k));
+      return step;
+    }));
+    steps.hidden = writerChars.length < 2;
+
+    const color = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const size = writerTarget.clientWidth || 240;
+    writerTarget.replaceChildren();
+    hanzi = HanziWriter.create(writerTarget, char, {
+      width: size,
+      height: size,
+      padding: 12,
+      showCharacter: false,
+      showOutline: true,
+      strokeColor: color("--ink"),
+      outlineColor: "#e4d9c8",
+      drawingColor: color("--accent"),
+      highlightColor: color("--mint"),
+      strokeAnimationSpeed: 1,
+      delayBetweenStrokes: 250,
+      // Always our own copy: without this, Hanzi Writer fetches data from a CDN.
+      charDataLoader: (c, onLoad, onError) => (window.HANZI_DATA?.[c] ? onLoad(window.HANZI_DATA[c]) : onError(new Error(`no stroke data for ${c}`))),
+    });
+    writerStatus.textContent = `${char}: watch the stroke order, then write it yourself.`;
+    document.getElementById("writer-next").textContent = n < writerChars.length - 1 ? "Next character →" : "Done";
+  }
+
+  function practiseWriting() {
+    const char = writerChars[writerAt];
+    writerStatus.textContent = "Draw each stroke in order. After 3 misses, the next stroke flashes as a hint.";
+    hanzi.quiz({
+      showHintAfterMisses: 3,
+      onComplete: ({ totalMistakes }) => {
+        if (!state.written.includes(char)) state.written = [...state.written, char];
+        save();
+        writerStatus.textContent = totalMistakes === 0
+          ? `✓ ${char}, perfect! No mistakes.`
+          : `✓ ${char}, well done! ${totalMistakes} mistake${totalMistakes === 1 ? "" : "s"} along the way.`;
+        writer.querySelector(".writer-step[aria-pressed=\"true\"]")?.replaceChildren(`${char} ✓`);
+      },
+    });
+  }
+
+  document.getElementById("writer-watch").addEventListener("click", () => {
+    writerStatus.textContent = "Watch the strokes, from first to last.";
+    hanzi?.animateCharacter();
+  });
+  document.getElementById("writer-try").addEventListener("click", () => hanzi && practiseWriting());
+  document.getElementById("writer-next").addEventListener("click", () => {
+    if (writerAt < writerChars.length - 1) showCharacter(writerAt + 1);
+    else writer.close();
+  });
+  writer.querySelector(".writer-close").addEventListener("click", () => writer.close());
+  writer.addEventListener("close", () => {
+    hanzi = null;
+    writerTarget.replaceChildren();
+  });
+
   // ---------- Word card ----------
 
   const card = document.getElementById("card");
@@ -786,7 +1013,7 @@
     state.collected = isCollected(w) ? state.collected.filter((x) => x !== w) : [...state.collected, w];
     save();
     updateCollectButton();
-    document.getElementById("count").textContent = state.collected.length;
+    updateBadges();
     document.querySelectorAll(`.word[data-word="${CSS.escape(w)}"]`)
       .forEach((b) => b.classList.toggle("collected", isCollected(w)));
     if (view === "notebook") render();
@@ -809,6 +1036,7 @@
   });
   card.querySelector(".card-close").addEventListener("click", closeCard);
   document.getElementById("card-speak").addEventListener("click", () => speak(cardWord));
+  document.getElementById("card-write").addEventListener("click", () => openWriter(cardWord));
   collectBtn.addEventListener("click", toggleCollect);
 
   document.querySelectorAll(".tab").forEach((tab) =>
