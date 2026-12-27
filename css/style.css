@@ -176,6 +176,33 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px 160px; }
 
 .story { margin: 0 0 1em; line-height: 2.6; }
 
+/* ---------- HSK levels and goal ---------- */
+
+.level-tag {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.level-tag[hidden] { display: none; }
+.level-1 { background: var(--mint-soft); color: var(--mint); }
+.level-2 { background: var(--accent-soft); color: var(--accent); }
+.level-0 { background: #f3e8c9; color: #6a5520; }
+
+.new-words { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -8px 0 18px; }
+.new-words-label { color: var(--muted); font-size: 0.85rem; }
+
+.goal { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 2px dashed var(--line); }
+.goal-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.goal-row .level-tag { flex: 0 0 auto; min-width: 58px; text-align: center; }
+.goal-bar { flex: 1; height: 14px; border-radius: 999px; background: #fff; border: 1px solid var(--line); overflow: hidden; }
+.goal-fill { height: 100%; border-radius: 999px; }
+.goal-fill.level-1 { background: var(--mint); }
+.goal-fill.level-2 { background: var(--accent); }
+.goal-count { flex: 0 0 auto; min-width: 70px; text-align: right; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.goal-extra { margin: 8px 0 0; color: var(--muted); font-size: 0.85rem; }
+
 /* ---------- Tappable words ---------- */
 
 .word {
@@ -430,7 +457,8 @@ body.no-speech .speak-only { display: none; }
 }
 .jump-item:hover:not(:disabled) { background: var(--accent-soft); }
 .jump-item.current { background: var(--mint-soft); font-weight: 700; }
-.jump-item:disabled { color: var(--muted); cursor: not-allowed; }
+.jump-item.done { color: var(--mint); }
+.jump-note { margin: 4px 10px 8px; color: var(--muted); font-size: 0.8rem; }
 .pager-hint { flex-basis: 100%; margin: 0; text-align: right; color: var(--muted); font-size: 0.85rem; }
 
 /* ---------- Notebook ---------- */
@@ -492,6 +520,7 @@ body.no-speech .speak-only { display: none; }
 .card-hanzi { font-size: 3rem; line-height: 1.2; }
 .card-pinyin { color: var(--mint); font-size: 1.2rem; font-weight: 700; }
 .card-en { font-size: 1.05rem; }
+.card-level { margin-top: 6px; }
 .card-note { margin: 10px 0 0; color: var(--muted); font-size: 0.9rem; }
 .card-note:empty { display: none; }
 .card-actions { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }

@@ -1,13 +1,15 @@
 # 麻薯的日记 · Mashu's Diary
 
-Learn Chinese (HSK 1, simplified) by reading the diary of Mashu, a round white cat in Beijing.
+Learn Chinese from zero to HSK 2 (simplified) by reading the diary of Mashu, a round white cat in Beijing.
+6 weeks, 42 pages, covering the classic HSK 1 and HSK 2 word lists (~300 words) plus fun bonus words
+for everyday life: cafés, shopping, clothes, makeup, cooking, cute animals and exams.
 
 Live at **https://magdapoppins.github.io/mashu/**
 
 ## Run it
 
 Open `index.html` in a browser. No build step and no server needed.
-Progress (collected words, unlocked pages) is saved in the browser's localStorage.
+Progress (finished pages, collected and practised words) is saved in the browser's localStorage.
 
 ## Publishing
 
@@ -20,8 +22,13 @@ GitHub Pages serves the `main` branch as-is, so every push to `main` goes live w
   gradually turns into Chinese.
 - Tap a word to see its pinyin and meaning, hear it, and 🐾 collect it into the notebook.
 - With pinyin set to "Auto", the pinyin disappears once you've collected a word.
-- At the end of each page, Mashu smudges a few new words with ink. Type each one (with a Chinese
-  keyboard, or as pinyin) to turn the page. A word bank shows the candidates to keep it easy.
+- The diary is an open book: any page can be opened at any time from the page menu. The story reads
+  best from the start, and the menu marks finished pages with ✓.
+- At the end of each page, Mashu smudges 5–6 words, phrases or whole sentences with ink. Type each
+  one (with a Chinese keyboard, or as pinyin). A word bank shows the pieces to keep it easy, and
+  later pages ask for longer answers.
+- Every word is labelled HSK 1, HSK 2 or Bonus. The notebook's "My HSK goal" shows how many HSK 1
+  and HSK 2 words you've typed correctly, and each page lists the new words it adds.
 
 ## Writing a new page
 
@@ -30,7 +37,8 @@ GitHub Pages serves the `main` branch as-is, so every push to `main` goes live w
    Readers can reveal it with an "EN" button, and the ink game can ask them to type that sentence.
 3. Set `practice` to choose the ink game's difficulty, from `"words"` up to `"story"`
    (explained at the top of `js/entries.js`).
-4. Add any new words to `js/vocab.js` (pinyin, meaning, optional note).
+4. Add any new words to `js/vocab.js` (pinyin, meaning, optional note, and `hsk: 1` or `hsk: 2`
+   for words on those lists).
    The browser console warns about any bracketed word that's missing.
 
 ## Phone check

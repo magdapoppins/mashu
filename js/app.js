@@ -22,10 +22,11 @@
 
   // ---------- State (saved in this browser only) ----------
 
-  const defaults = () => ({ page: 0, unlocked: 0, finished: [], collected: [], pinyin: "auto" });
+  // The diary is an open book: any page can be read in any order. `finished` marks pages whose
+  // ink game is done; `practised` holds words typed correctly at least once (the HSK goal).
+  const defaults = () => ({ page: 0, finished: [], collected: [], practised: [], pinyin: "auto" });
   const state = load();
-  state.unlocked = Math.min(state.unlocked, ENTRIES.length - 1);
-  state.page = Math.min(state.page, state.unlocked);
+  state.page = Math.min(state.page, ENTRIES.length - 1);
 
   function load() {
     try {
@@ -170,6 +171,8 @@
     day.lang = "zh-CN";
     head.append(el("span", "week", `Week ${entry.week}`), day, el("span", "day-en", entry.dayEn));
     page.append(head, el("h2", "page-title", entry.title));
+    const fresh = renderNewWords(i);
+    if (fresh) page.append(fresh);
 
     entry.paragraphs.forEach((text) => {
       const p = el("p", "story");
@@ -179,6 +182,24 @@
 
     page.append(renderSentence(entry, i), renderInkGame(i), renderPager(i));
     return page;
+  }
+
+  // ---------- HSK levels ----------
+
+  const levelOf = (w) => VOCAB[w]?.hsk ?? 0; // 0 = fun bonus word
+  const LEVEL_LABEL = { 1: "HSK 1", 2: "HSK 2", 0: "Bonus" };
+
+  // "New today: 3 HSK 1 · 4 HSK 2 · 1 bonus", so each page shows what it adds towards the goal.
+  function renderNewWords(i) {
+    const fresh = learnable.filter((w) => firstSeen[w] === i);
+    if (fresh.length === 0) return null;
+    const line = el("p", "new-words");
+    line.append(el("span", "new-words-label", "New today:"));
+    for (const level of [1, 2, 0]) {
+      const n = fresh.filter((w) => levelOf(w) === level).length;
+      if (n) line.append(el("span", `level-tag level-${level}`, `${n} ${LEVEL_LABEL[level]}`));
+    }
+    return line;
   }
 
   function renderSentence(entry, i) {
@@ -205,11 +226,11 @@
   // and the sentence of the day. Pages get harder as the diary goes on.
 
   const PRACTICE = {
-    words: { words: 3, phrases: 0, lines: 0, daily: false },
-    phrases: { words: 1, phrases: 2, lines: 0, daily: false },
-    sentence: { words: 1, phrases: 1, lines: 0, daily: true },
-    sentences: { words: 0, phrases: 1, lines: 1, daily: true },
-    story: { words: 0, phrases: 0, lines: 3, daily: true },
+    words: { words: 5, phrases: 0, lines: 0, daily: false },
+    phrases: { words: 2, phrases: 3, lines: 0, daily: false },
+    sentence: { words: 2, phrases: 2, lines: 0, daily: true },
+    sentences: { words: 1, phrases: 2, lines: 2, daily: true },
+    story: { words: 0, phrases: 1, lines: 4, daily: true },
   };
   const CONTEXT_CHARS = 70;
   const PUNCTUATION = /[\s，。！？、：“”…,.!?:;"']/g;
@@ -352,8 +373,8 @@
     const box = el("section", "ink");
     const questions = buildQuiz(i);
 
-    // Nothing to ask (e.g. a review page with no new words): count the page as done,
-    // otherwise the next page could never unlock. The pager is rendered after this.
+    // Nothing to ask (e.g. a review page with no new words): count the page as done.
+    // The pager is rendered after this, so its ✓ is already up to date.
     if (questions.length === 0) {
       markFinished(i);
       box.append(el("h3", null, "No ink today"), el("p", "ink-done", "Mashu kept her paws clean. On to the next page! 🐾"));
@@ -449,6 +470,7 @@
           ? `✓ ${shown}, well typed!`
           : `✓ That's it: ${shown}. Next time, try typing the characters with a Chinese keyboard.`;
         row.classList.add("done");
+        practise(q.tokens);
         if (--left === 0) finishPage(i, box);
       };
 
@@ -481,7 +503,14 @@
 
   function markFinished(i) {
     if (!state.finished.includes(i)) state.finished.push(i);
-    state.unlocked = Math.max(state.unlocked, Math.min(i + 1, ENTRIES.length - 1));
+    save();
+  }
+
+  // Words typed correctly in the ink game count towards the HSK goal.
+  function practise(tokens) {
+    const fresh = tokens.filter((w) => learnable.includes(w) && !state.practised.includes(w));
+    if (fresh.length === 0) return;
+    state.practised = [...state.practised, ...fresh];
     save();
   }
 
@@ -494,7 +523,6 @@
   function renderPager(i) {
     const nav = el("nav", "pager");
     const isLast = i === ENTRIES.length - 1;
-    const locked = !isLast && i >= state.unlocked;
 
     const prev = el("button", "btn", "← Previous page");
     prev.type = "button";
@@ -503,16 +531,15 @@
 
     const next = el("button", "btn btn-primary", "Next page →");
     next.type = "button";
-    next.disabled = isLast || locked;
+    next.disabled = isLast;
     next.addEventListener("click", () => goTo(i + 1));
 
     nav.append(prev, renderJump(i), next);
-    if (locked) nav.append(el("p", "pager-hint", "Clean up the ink to turn the page."));
     if (isLast && state.finished.includes(i)) nav.append(el("p", "pager-hint", "To be continued…"));
     return nav;
   }
 
-  // Page picker grouped by week; pages you haven't reached yet are locked.
+  // Page picker grouped by week. Every page is open; ✓ marks the ones whose ink game is done.
   // A custom menu (not a <select>) so it opens upward and closes on any outside click.
   function renderJump(i) {
     const jump = el("div", "jump");
@@ -524,16 +551,17 @@
 
     const menu = el("div", "jump-menu");
     menu.hidden = true;
+    menu.append(el("p", "jump-note", "Open any page you like. The story reads best from the start. ✓ = done"));
     let week = null;
     ENTRIES.forEach((entry, n) => {
       if (entry.week !== week) {
         week = entry.week;
         menu.append(el("p", "jump-week", `Week ${week}`));
       }
-      const locked = n > state.unlocked;
-      const item = el("button", "jump-item", `${locked ? "🔒 " : ""}${entry.day} · ${entry.title}`);
+      const done = state.finished.includes(n);
+      const item = el("button", "jump-item", `${entry.day} · ${entry.title}${done ? " ✓" : ""}`);
       item.type = "button";
-      item.disabled = locked;
+      item.classList.toggle("done", done);
       item.classList.toggle("current", n === i);
       item.addEventListener("click", () => goTo(n));
       menu.append(item);
@@ -555,13 +583,43 @@
     jump.querySelector(".jump-toggle").setAttribute("aria-expanded", "false");
   }
 
+  // Progress towards HSK 1 and HSK 2: a word counts once it's been typed correctly.
+  function renderGoal() {
+    const goal = el("section", "goal");
+    goal.append(el("h2", "page-title", "My HSK goal"));
+    goal.append(el("p", "hint", "A word counts once you've typed it correctly in an ink game. Finish HSK 1, then HSK 2."));
+
+    for (const level of [1, 2]) {
+      const all = learnable.filter((w) => levelOf(w) === level);
+      const done = all.filter((w) => state.practised.includes(w)).length;
+      const pct = all.length ? Math.round((done / all.length) * 100) : 0;
+      const row = el("div", "goal-row");
+      const bar = el("div", "goal-bar");
+      bar.setAttribute("role", "progressbar");
+      bar.setAttribute("aria-label", `HSK ${level} words practised`);
+      bar.setAttribute("aria-valuemin", "0");
+      bar.setAttribute("aria-valuemax", String(all.length));
+      bar.setAttribute("aria-valuenow", String(done));
+      const fill = el("div", `goal-fill level-${level}`);
+      fill.style.width = `${pct}%`;
+      bar.append(fill);
+      row.append(el("span", `level-tag level-${level}`, `HSK ${level}`), bar, el("span", "goal-count", `${done} / ${all.length}`));
+      goal.append(row);
+    }
+
+    const bonus = learnable.filter((w) => levelOf(w) === 0);
+    const bonusDone = bonus.filter((w) => state.practised.includes(w)).length;
+    goal.append(el("p", "goal-extra", `Fun bonus words: ${bonusDone} / ${bonus.length} · Pages done: ${state.finished.length} / ${ENTRIES.length}`));
+    return goal;
+  }
+
   function renderNotebook() {
     const wrap = el("section", "notebook");
+    wrap.append(renderGoal());
     wrap.append(el("h2", "page-title", "My word notebook"));
 
-    const met = learnable.filter((w) => firstSeen[w] <= state.unlocked);
     const words = learnable.filter(isCollected);
-    wrap.append(el("p", "hint", `${words.length} of ${met.length} words from the pages you've opened.`));
+    wrap.append(el("p", "hint", `${words.length} word${words.length === 1 ? "" : "s"} collected. Tap a sticker to hear it again.`));
 
     if (words.length === 0) {
       wrap.append(el("p", "empty", "Your notebook is empty. Tap any Chinese word in the diary, then press 🐾 Collect."));
@@ -604,6 +662,10 @@
     card.querySelector(".card-hanzi").textContent = w;
     card.querySelector(".card-pinyin").textContent = info.py;
     card.querySelector(".card-en").textContent = info.en;
+    const level = card.querySelector(".card-level");
+    level.hidden = Boolean(info.name);
+    level.textContent = LEVEL_LABEL[levelOf(w)];
+    level.className = `card-level level-tag level-${levelOf(w)}`;
     card.querySelector(".card-note").textContent = info.note || "";
     collectBtn.hidden = Boolean(info.name);
     updateCollectButton();
