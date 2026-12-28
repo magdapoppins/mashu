@@ -80,7 +80,7 @@ button { font: inherit; color: inherit; }
 }
 
 .brand { display: flex; align-items: center; gap: 12px; }
-.logo { width: 60px; height: 52px; }
+.logo { width: 60px; height: 49px; }
 .brand h1 { margin: 0; font-family: var(--font-title); font-weight: 400; font-size: 1.8rem; line-height: 1.1; }
 .subtitle { margin: 0; color: var(--muted); font-size: 0.9rem; }
 
